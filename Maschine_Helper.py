@@ -664,13 +664,18 @@ class StoredPoints():
         # Main controls for stored points
         self.list_widget = list_widget
         if self.list_widget is None and gui is not None:
-            self.list_widget = getattr(gui, "stored_position_listWidget", None) or getattr(gui, "stored_points_listWidget", None)
+            # "is None", not "or": an empty QListWidget is falsy (B28)
+            self.list_widget = getattr(gui, "stored_position_listWidget", None)
+            if self.list_widget is None:
+                self.list_widget = getattr(gui, "stored_points_listWidget", None)
 
         self.stored_position_listWidget = self.list_widget
 
         self.add_point_button = add_button
         if self.add_point_button is None and gui is not None:
-            self.add_point_button = getattr(gui, "add_stored_position_button", None) or getattr(gui, "add_stored_point_button", None)
+            self.add_point_button = getattr(gui, "add_stored_position_button", None)
+            if self.add_point_button is None:
+                self.add_point_button = getattr(gui, "add_stored_point_button", None)
 
         self.add_stored_position_button = self.add_point_button
 

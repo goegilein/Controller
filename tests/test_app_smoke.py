@@ -133,6 +133,16 @@ def test_a_removed_step_gets_no_more_position_updates(app, monkeypatch):
     assert errors == []
 
 
+def test_add_current_position_shows_up_in_the_list(app):
+    """B28: the empty QListWidget is falsy, so StoredPoints had no list widget - points were saved but never shown."""
+    sp = app.helper.stored_points
+    assert sp.list_widget is app.gui.stored_position_listWidget
+    rows = app.gui.stored_position_listWidget.count()
+    assert rows == len(sp.point_list)                                       # the saved ones are shown at start
+    app.gui.add_stored_position_button.click()
+    assert app.gui.stored_position_listWidget.count() == rows + 1
+
+
 def test_stops_need_confirmation(qapp):
     a = App(confirm=lambda *args: False)
     a.ac.connect()

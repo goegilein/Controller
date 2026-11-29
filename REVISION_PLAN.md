@@ -137,6 +137,7 @@ Severity: **S** = safety (person, machine, workpiece), **F** = wrong function, *
 | B23 | M | Remaining-time estimate uses a fudge factor 2; long-move segmentation and the estimate ignore acceleration and `G2/G3`. | [Process_Handler.py:354](Process_Handler.py#L354) | P3 | open |
 | B26 | F | Rotary tabs: `self.position_emitter` is overwritten per motor, so every motor's position is shown in the last tab and the earlier emitters are garbage collected. | [RotMotor_GUI_Interface.py:101-118](RotMotor_GUI_Interface.py#L101-L118) | P2 | fixed in v2.0 (P2.8c), simulator-tested – hardware check pending |
 | B27 | F | A removed process step keeps its position callbacks (axes and rotary motor): every position update then writes into the deleted widget → `RuntimeError: wrapped C/C++ object of type QDoubleSpinBox has been deleted` in the terminal. Changing a step's rotary motor also added another callback each time. Found in the P5.1 hardware test (v1.0 bug). | [Process_GUI_Interface.py](Process_GUI_Interface.py) `add_process_step`, `set_rot_motor_id` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
+| B28 | F | Stored positions are saved but never shown: `StoredPoints` looks up its list with `getattr(…) or getattr(…)`, and an empty `QListWidget` is falsy (`__len__` = `count()`), so it ends up without a list widget. "Add current position" seems to do nothing; the points still land in `stored_positions.json`. Found in the P5.1 hardware test, step 3.5 (v1.0 bug since `eaadde0`). | [Maschine_Helper.py](Maschine_Helper.py) `StoredPoints.__init__` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
 
 ---
 
@@ -444,4 +445,5 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-11-26 | P4.3: README, main() | `09b83c5` |
 | 2026-11-26 | P5.2 prepared: version 2.0.0, changelog, build script | `693afdf` |
 | 2026-11-26 | P5.1: run sheet for the hardware test | see git log |
-| 2026-11-29 | P5.1: B27 – a removed process step no longer gets position updates (UI only, nothing sent to the machine changes) | see git log |
+| 2026-11-29 | P5.1: B27 – a removed process step no longer gets position updates (UI only, nothing sent to the machine changes) | `0d9683e` |
+| 2026-11-29 | P5.1: B28 – stored positions show up in the list again (UI only) | see git log |
