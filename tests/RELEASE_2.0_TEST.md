@@ -39,11 +39,11 @@ holds only its own run.
 | Name | What to do | Done |
 |---|---|---|
 | `connect_1064` | connect with the 1064 nm head, answer the homing question with Yes, wait 5 s, disconnect | |
-| `connect_455` | the same with the 455 nm head | |
+| `connect_455` | the same with the 455 nm head |OK|
 | `connect_no_home` | connect, answer No, disconnect | |
-| `jog_and_wp` | jog X / Y / Z in step and continuous mode, set work position, move to work position, home | |
-| `short_job` | a small J-code job from BildHatcher (2 clusters), run to the end | |
-| `pause_resume` | the same job: pause after a few seconds, wait 10 s, resume, let it finish | |
+| `jog_and_wp` | jog X / Y / Z in step and continuous mode, set work position, move to work position, home |OK|
+| `short_job` | a small J-code job from BildHatcher (2 clusters), run to the end |OK|
+| `pause_resume` | the same job: pause after a few seconds, wait 10 s, resume, let it finish |OK|
 | `cancel` | the same job, cancel in the middle | |
 | `estop` | machine idle: press the machine's emergency stop button, then try to jog once | |
 | `unknown_command` | optional: a job with a line `===` | |
@@ -53,10 +53,10 @@ holds only its own run.
 | Step | What to do | Expected | Result |
 |---|---|---|---|
 | 3.1 | Connect with both heads, one after the other. (1) | head detected, laser offset set, position shown | |
-| 3.2 | Home all axes. (2) | position about X −30 / Y 403 / Z 405, the same after every homing | |
-| 3.3 | Jog in step and continuous mode, all axes. (3) | moves; stops when released; the display follows | |
-| 3.4 | Set the work position, move away, go back to the work position. (4) | returns to the same point | |
-| 3.5 | Store a position, move away, go to it. (5) | returns to the same point | |
+| 3.2 | Home all axes. (2) | position about X −30 / Y 403 / Z 405, the same after every homing |OK|
+| 3.3 | Jog in step and continuous mode, all axes. (3) | moves; stops when released; the display follows |OK|
+| 3.4 | Set the work position, move away, go back to the work position. (4) | returns to the same point |OK|
+| 3.5 | Store a position, move away, go to it. (5) | returns to the same point |OK; implemented a fix, as positions were not shown.|
 | 3.6 | Run the bounding box in camera mode and in laser mode. (6) | frames the job at the right place | |
 | 3.7 | Short job, run to the end. (7) | burns correctly, ends at the start position, laser off | |
 | 3.8 | Pause, wait 10 s, resume. (8) | no burn mark at the pause point; continues correctly | |
@@ -65,7 +65,7 @@ holds only its own run.
 | 3.11 | Stop (button or F9, confirm with Enter): while jogging, during a move and during a job. (14) | quick stop, laser off, state back to Idle | |
 | 3.12 | **At 0 % power:** pull the USB cable during a job. Watch whether the laser keeps firing. (11, C13) | the job stops with a clear error. Write down what the laser did. | |
 | 3.13 | **At 0 % power:** close the app during a job. (12) | laser off, rotary motors stop | |
-| 3.14 | Work area: slowly move towards X 400, Y 0 and Z 0 and note how far each axis really goes. (15) | X max = ___ , Y min = ___ , Z min = ___ | |
+| 3.14 | Work area: slowly move towards X 400, Y 0 and Z 0 and note how far each axis really goes. (15) | Actual Axis Limits for 455nm Head: X: 0-407mm (Home at 1mm), Y: 0-407mm (Home at 406), Z: 62-420mm (Home at 419); Actual Axis Limits for 1064nm:  X: 0-407mm (Home at 1mm), Y: 0-407mm (Home at 406), Z: TBD-420mm (Home at 419) |
 | 3.15 | **The same job as with v1.0, on scrap**, at the same work position. Compare the two burns. (16) | identical burn position | |
 | 3.16 | Holder fit with three points on a rotated holder → store the centre → process step "Rot" → apply → bounding box, then a short job on scrap. (19) | box and burn follow the holder's rotation; the tilt value is plausible | |
 

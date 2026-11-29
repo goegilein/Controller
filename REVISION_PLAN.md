@@ -446,4 +446,5 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-11-26 | P5.2 prepared: version 2.0.0, changelog, build script | `693afdf` |
 | 2026-11-26 | P5.1: run sheet for the hardware test | see git log |
 | 2026-11-29 | P5.1: B27 – a removed process step no longer gets position updates (UI only, nothing sent to the machine changes) | `0d9683e` |
-| 2026-11-29 | P5.1: B28 – stored positions show up in the list again (UI only) | see git log |
+| 2026-11-29 | P5.1: B28 – stored positions show up in the list again (UI only) | `26eff77` |
+| 2026-11-29 | P5.1: hardware test results so far (455 nm: 3.2–3.5, 3.14 work area; recordings connect_455, jog_and_wp, short_job, pause_resume) | see git log |
