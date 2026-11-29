@@ -80,3 +80,25 @@ QTabBar::tab:selected {
 	border-color: @accentLine;
 	border-bottom: 2px solid @accent;
 }
+
+/* drop-down lists and menus inside a group: opaque again ("QGroupBox QWidget" above would make them transparent) */
+QGroupBox QComboBox QAbstractItemView, QGroupBox QComboBox QFrame, QGroupBox QMenu {
+	background-color: @surface;
+}
+
+/* preset arrow inside a spin box (Custom_UIs.PresetButton) */
+QToolButton#presetButton {
+	background-color: transparent;
+	border: none;
+	border-left: 1px solid @spinLine;
+	border-radius: 0px;
+	padding: 0px;
+	margin: 0px;
+}
+QToolButton#presetButton:hover, QToolButton#presetButton:pressed {
+	background-color: @accentSoft;
+}
+QToolButton#presetButton::menu-indicator {
+	image: none;
+	width: 0px;
+}

@@ -296,7 +296,7 @@ class SettingsEditorWidget(QWidget):
             w.setRange(-2_000_000_000, 2_000_000_000)
             def getter(): return int(w.value())
             def connect(cb): w.valueChanged.connect(cb)
-            return w, getter, connect
+            return theme.block_wheel(w), getter, connect
 
         # Float
         if isinstance(sample, float):
@@ -306,7 +306,7 @@ class SettingsEditorWidget(QWidget):
             w.setSingleStep(0.1)
             def getter(): return float(w.value())
             def connect(cb): w.valueChanged.connect(cb)
-            return w, getter, connect
+            return theme.block_wheel(w), getter, connect
 
         # String / None -> LineEdit
         w = QLineEdit()
@@ -320,7 +320,7 @@ class SettingsEditorWidget(QWidget):
         w.addItems(choices)
         def getter(): return w.currentText()
         def connect(cb): w.currentTextChanged.connect(cb)
-        return w, getter, connect
+        return theme.block_wheel(w), getter, connect
 
     def _apply_scalar_value(self, editor: QWidget, val: Any):
         if isinstance(editor, QComboBox):

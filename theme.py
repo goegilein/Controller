@@ -94,6 +94,51 @@ def on_change(callback):
     return callback
 
 
+FIELDS = (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox)
+
+
+class _NoWheelOnFields(QtCore.QObject):
+    """The mouse wheel does not change spin boxes and drop-downs (P5.1): scrolling over the panel changed values
+    by accident. The wheel goes to the parent instead, so a list or scroll area under the cursor still scrolls;
+    an open drop-down list scrolls as before (it is not a QComboBox). Installed on the fields themselves, not on the
+    application: a Python filter on the application sees every event, also of half-destroyed widgets (crashed)."""
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Type.Wheel:
+            # a forwarded wheel event is not passed on by Qt itself: offer it up the parents until one takes it
+            widget = obj
+            while not widget.isWindow() and widget.parentWidget() is not None:
+                widget = widget.parentWidget()
+                event.accept()
+                QtCore.QCoreApplication.sendEvent(widget, event)
+                if event.isAccepted():
+                    break
+            return True
+        return False
+
+
+_wheel_filter = []
+
+
+def _no_wheel_filter():
+    """The one filter object, a child of the application (made again if Qt deleted it with an earlier one)."""
+    from PyQt6 import sip
+    if not _wheel_filter or sip.isdeleted(_wheel_filter[0]):
+        _wheel_filter[:] = [_NoWheelOnFields(QtWidgets.QApplication.instance())]
+    return _wheel_filter[0]
+
+
+def block_wheel(root):
+    """No wheel on the spin boxes and drop-downs in `root` (and on `root` itself) – load_ui does it for every .ui;
+    call it for fields made in code."""
+    fields = root.findChildren(FIELDS)
+    if isinstance(root, FIELDS):
+        fields.append(root)
+    for field in fields:
+        field.installEventFilter(_no_wheel_filter())
+    return root
+
+
 def apply(app=None, mode=None):
     """Fonts + stylesheet for the whole application."""
     global MODE
@@ -149,7 +194,7 @@ def load_ui(path, base=None):
     """uic.loadUi + pictograms in the mode's colour – use it for every .ui file."""
     from PyQt6 import uic
     widget = uic.loadUi(str(path), base) if base is not None else uic.loadUi(str(path))
-    return tint_buttons(widget)
+    return block_wheel(tint_buttons(widget))
 
 
 def set_mode(mode, window=None):

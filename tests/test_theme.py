@@ -1,4 +1,5 @@
 """P4.2: BildHatcher's Atelier style in the controller – stylesheet, fonts, tinted pictograms, dark / bright switch."""
+import collections
 import re
 
 from PyQt6 import QtCore, QtGui, QtWidgets
@@ -82,3 +83,80 @@ def test_bright_mode_button_switches_and_is_remembered(qapp):
     assert theme.MODE == "dark" and settings.values == {"ui.theme": "dark"}
     s.close()
     window.close()
+
+
+def wheel(widget, delta=120):
+    pos = QtCore.QPointF(widget.rect().center())
+    event = QtGui.QWheelEvent(pos, QtCore.QPointF(widget.mapToGlobal(pos.toPoint())), QtCore.QPoint(0, 0),
+                              QtCore.QPoint(0, delta), QtCore.Qt.MouseButton.NoButton,
+                              QtCore.Qt.KeyboardModifier.NoModifier, QtCore.Qt.ScrollPhase.NoScrollPhase, False)
+    QtWidgets.QApplication.sendEvent(widget, event)
+
+
+def test_the_wheel_does_not_change_fields_but_still_scrolls(qapp):
+    """P5.1: scrolling over the panel changed spin boxes and drop-downs by accident."""
+    theme.apply(qapp, "dark")
+    area = QtWidgets.QScrollArea()
+    inner = QtWidgets.QWidget()
+    layout = QtWidgets.QVBoxLayout(inner)
+    spin, combo = QtWidgets.QDoubleSpinBox(), QtWidgets.QComboBox()
+    spin.setValue(5)
+    combo.addItems(["a", "b", "c"])
+    layout.addWidget(spin)
+    layout.addWidget(combo)
+    layout.addSpacing(2000)
+    area.setWidget(theme.block_wheel(inner))
+    area.resize(200, 150)
+    area.show()
+    area.verticalScrollBar().setValue(100)
+    for widget in (spin, spin, combo):
+        wheel(widget)
+    assert spin.value() == 5 and combo.currentIndex() == 0
+    assert area.verticalScrollBar().value() < 100                            # the area scrolled instead
+    area.close()
+    gui = theme.load_ui(get_gui_file_path("Controller.ui"))                 # every .ui gets it from load_ui
+    box = gui.axis_step_size_box
+    before = box.value()
+    wheel(box)
+    assert box.value() == before
+    gui.close()
+
+
+def test_dropdown_lists_in_a_group_are_opaque(qapp):
+    """P5.1: "QGroupBox QWidget { transparent }" made the open list of every drop-down transparent."""
+    theme.apply(qapp, "dark")
+    box = QtWidgets.QGroupBox("x")
+    combo = QtWidgets.QComboBox(box)
+    combo.addItems(["0.1", "100.0"])
+    box.show()
+    combo.showPopup()
+    image = combo.view().window().grab().toImage()
+    colours = collections.Counter(image.pixelColor(x, y).name() for x in range(image.width()) for y in range(image.height()))
+    assert colours.most_common(1)[0][0] == theme.color("surface").lower()
+    combo.hidePopup()
+    box.close()
+
+
+def test_preset_arrow_sets_the_value_also_after_typing(qapp):
+    """P5.1: the separate drop-down ignored a pick when its text had not changed (typed 3, picked 5 again)."""
+    from Custom_UIs import PresetButton
+    theme.apply(qapp, "dark")
+    spin = QtWidgets.QDoubleSpinBox()
+    spin.setMaximum(400)
+    spin.resize(40, 25)
+    spin.show()                                                              # as in the app: the window is shown first
+    presets = PresetButton(spin, ["0.1", "5.0", "100.0"])
+    values = []
+    spin.valueChanged.connect(values.append)
+    actions = presets.menu().actions()
+    assert [a.text() for a in actions] == ["0.1", "5.0", "100.0"]
+    actions[1].trigger()
+    spin.setValue(3)                                                         # typed by hand
+    actions[1].trigger()
+    assert values == [5.0, 3.0, 5.0] and spin.value() == 5.0
+    assert presets.geometry().right() < spin.width() and presets.isVisible()
+    menu = presets.menu()
+    menu.popup(QtCore.QPoint(0, 0))
+    assert all(menu.actionGeometry(a).width() >= menu.fontMetrics().horizontalAdvance(a.text()) for a in actions)
+    menu.close()
+    spin.close()

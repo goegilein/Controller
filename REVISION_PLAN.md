@@ -365,6 +365,11 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 
 - [ ] P5.1 Hardware checklist (P0.5) passed on the Artisan, results in the work log.
   Run sheet for the machine PC: [tests/RELEASE_2.0_TEST.md](tests/RELEASE_2.0_TEST.md) (filled in and pushed by the user).
+  Fixed from the test so far: B27, B28; UI review 2026-11-29: open drop-down lists were transparent (the
+  `QGroupBox QWidget` rule of P4.2 hit them, now opaque); the mouse wheel no longer changes spin boxes and drop-downs
+  (`theme.block_wheel`, on every .ui via `load_ui` and on the fields made in code – the wheel scrolls the panel
+  instead); step size and axis speed get their presets from an arrow inside the box (`Custom_UIs.PresetButton`)
+  instead of a 32 px combo box that cut the values and ignored a pick of the same value after typing.
 - [ ] P5.2 Version 2.0.0, build script checked, PR to `main` when the user decides.
   Prepared 2026-11-26: `version.json` 2.0.0, [CHANGELOG.md](CHANGELOG.md), probe build of the exe. Build script: no
   `settings` folder next to the exe any more (it would be taken as the 1.x data by the first-start migration, P4.1).
@@ -447,4 +452,5 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-11-26 | P5.1: run sheet for the hardware test | see git log |
 | 2026-11-29 | P5.1: B27 – a removed process step no longer gets position updates (UI only, nothing sent to the machine changes) | `0d9683e` |
 | 2026-11-29 | P5.1: B28 – stored positions show up in the list again (UI only) | `26eff77` |
-| 2026-11-29 | P5.1: hardware test results so far (455 nm: 3.2–3.5, 3.14 work area; recordings connect_455, jog_and_wp, short_job, pause_resume) | see git log |
+| 2026-11-29 | P5.1: hardware test results so far (455 nm: 3.2–3.5, 3.14 work area; recordings connect_455, jog_and_wp, short_job, pause_resume) | `7efd694` |
+| 2026-11-29 | P5.1 UI review: opaque drop-down lists, no wheel on fields, preset arrow in step size / speed | see git log |

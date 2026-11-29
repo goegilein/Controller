@@ -41,7 +41,7 @@ class StepRotationDialog(QtWidgets.QDialog):
         layout.addWidget(self.matrix)
 
         row = QtWidgets.QHBoxLayout()
-        self.points = QtWidgets.QComboBox()
+        self.points = theme.block_wheel(QtWidgets.QComboBox())
         self.apply_button = QtWidgets.QPushButton("Apply position + rotation")
         self.apply_button.clicked.connect(self.apply_stored_point)
         row.addWidget(QtWidgets.QLabel("Stored position:"))
