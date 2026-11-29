@@ -62,6 +62,8 @@ class ProcessInterface(BaseClass):
 
         # put widget it into the list
         widget = theme.load_ui(self.widget_path)
+        widget.axis_position_callback = None   # position callbacks of this step, removed with it (B27)
+        widget.rot_position_callback = None    # (motor, callback)
         item = QListWidgetItem()
         item.setSizeHint(widget.sizeHint())
         self.process_steps_listWidget.addItem(item)
@@ -115,6 +117,7 @@ class ProcessInterface(BaseClass):
             
         position_emitter.list_signal.connect(update_axis_pos)
         self.process_handler.controller.add_position_changed_callback(threadsave_update_axies)  # Set the position changed callback to track position
+        widget.axis_position_callback = threadsave_update_axies  # removed again with the step (B27)
 
         #refresh combobox for bounding box run
         self.update_bounding_box_ui()
@@ -125,8 +128,11 @@ class ProcessInterface(BaseClass):
         :param index: Index of the process step to remove.
         """
         removed=self.process_handler.remove_process_step(process_step)
-        
+
         if removed: #update the gui as well
+            #stop the position updates first, they would write into the deleted widget (B27)
+            self._drop_callback(self.process_handler.controller, "position_changed_callbacks", widget.axis_position_callback)
+            self._drop_rot_position_callback(widget)
             for i in range(self.process_steps_listWidget.count()):
                 item = self.process_steps_listWidget.item(i)
                 if self.process_steps_listWidget.itemWidget(item) is widget:
@@ -139,6 +145,18 @@ class ProcessInterface(BaseClass):
         
         #refresh combobox for bounding box run
         self.update_bounding_box_ui()
+
+    @staticmethod
+    def _drop_callback(owner, attr, callback):
+        """Remove a callback from owner.<attr>. A new list is assigned, so a worker thread iterating the old one is not disturbed."""
+        if callback is not None:
+            setattr(owner, attr, [cb for cb in getattr(owner, attr) if cb is not callback])
+
+    def _drop_rot_position_callback(self, widget):
+        if widget.rot_position_callback is not None:
+            motor, callback = widget.rot_position_callback
+            self._drop_callback(motor, "position_changed_callback", callback)
+            widget.rot_position_callback = None
 
     def on_rows_moved(self, parent, start, end, dest, row):
         """
@@ -240,7 +258,7 @@ class ProcessInterface(BaseClass):
             except ValueError:
                 motor_id = None
         process_step.rot_motor_id = motor_id
-        
+        self._drop_rot_position_callback(widget)  #the previous motor no longer updates this step (B27)
 
         if motor_id is not None:
             motor = self.process_handler.rot_motor_controller.get_motor_by_id(motor_id)[0]
@@ -261,7 +279,8 @@ class ProcessInterface(BaseClass):
 
             position_emitter.float_signal.connect(update_current_position)
             motor.set_position_changed_callback(update_pos_threadsave)
-            
+            widget.rot_position_callback = (motor, update_pos_threadsave)
+
         else:
             widget.wp_r_spinbox.setEnabled(False)
             widget.wp_r_spinbox.setValue(0)

@@ -109,6 +109,30 @@ def test_process_from_the_ui_and_stop_with_confirmation(app, tmp_path):
     assert g.plus_x_button.isEnabled()
 
 
+def test_a_removed_step_gets_no_more_position_updates(app, monkeypatch):
+    """B27: the step's position callbacks stayed registered after removal ->
+    'wrapped C/C++ object of type QDoubleSpinBox has been deleted' on every position update."""
+    errors = []
+    monkeypatch.setattr("sys.excepthook", lambda *exc: errors.append(exc))
+    g = app.gui
+    axis_before = list(app.ac.position_changed_callbacks)
+    motor = app.rot.get_motor_by_id(1)[0]
+    rot_before = list(motor.position_changed_callback)
+    g.add_process_step_button.click()
+    widget = g.process_steps_listWidget.itemWidget(g.process_steps_listWidget.item(0))
+    widget.rot_mot_combobox.setCurrentText("RotMot 1")
+    assert len(motor.position_changed_callback) == len(rot_before) + 1
+    widget.remove_button.click()
+    QtWidgets.QApplication.sendPostedEvents(None, 0)                        # runs deleteLater
+    assert app.ac.position_changed_callbacks == axis_before
+    assert motor.position_changed_callback == rot_before
+    app.ac.move_axis_absolute(50, 50, 0)
+    app.idle()
+    assert app.rot.move_to_angle(1, 10, wait_for_position=True, timeout=30)
+    pump(lambda: app.ac.get_absolute_position()[:2] == [50.0, 50.0], what="position")
+    assert errors == []
+
+
 def test_stops_need_confirmation(qapp):
     a = App(confirm=lambda *args: False)
     a.ac.connect()
