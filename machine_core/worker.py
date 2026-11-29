@@ -49,10 +49,9 @@ class ArtisanConfig:
         "fan": ("M2000 W2 P100", "M2000 W2 P0"),
         "air_assist": ("M8", "M9"),
     })
-    # preflight limits (P2.5); machine coordinates after homing. Datasheet values, VERIFY on the machine.
-    # measured 2026-11-26: home = top left, Y fully forward at about X -30 / Y 403 / Z 405; 1 mm inside the measured
-    # ends; X max, Y min and Z min are the datasheet values (not measured)
-    work_area: tuple = ((-29.0, 400.0), (0.0, 402.0), (0.0, 404.0))  # (min, max) per X, Y, Z in mm
+    # preflight limits (P2.5); machine coordinates after homing. Travel measured 2026-11-29 by driving the axes
+    # (home at X 1 / Y 406 / Z 419); Z min 62 with the 455 nm head, used for both heads until the 1064 nm one is measured
+    work_area: tuple = ((0.0, 407.0), (0.0, 407.0), (62.0, 420.0))  # (min, max) per X, Y, Z in mm
     max_power_s: float = 255.0           # S word
     max_power_p: float = 100.0           # P word, percent
     max_feed: float = None               # mm/min; None = not checked (Artisan limit unknown)

@@ -370,6 +370,10 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   (`theme.block_wheel`, on every .ui via `load_ui` and on the fields made in code – the wheel scrolls the panel
   instead); step size and axis speed get their presets from an arrow inside the box (`Custom_UIs.PresetButton`)
   instead of a 32 px combo box that cut the values and ignored a pick of the same value after typing.
+  Work area from the measured travel (decision 2026-11-29) in the bundled profile and the built-in defaults. The
+  user's copy in `Documents\MachineControl\profiles` is made only once and is **not** updated by a new version – on
+  the machine PC it must be changed by hand (or deleted, so the next start copies the bundled one; a calibrated laser
+  offset in it would then be lost). The simulator tests keep the old, larger travel (`SIM_WORK_AREA` in conftest).
 - [ ] P5.2 Version 2.0.0, build script checked, PR to `main` when the user decides.
   Prepared 2026-11-26: `version.json` 2.0.0, [CHANGELOG.md](CHANGELOG.md), probe build of the exe. Build script: no
   `settings` folder next to the exe any more (it would be taken as the 1.x data by the first-start migration, P4.1).
@@ -407,6 +411,7 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 
 | Date | Decision |
 |---|---|
+| 2026-11-29 | Work area = the travel measured in the P5.1 test (axes driven to their ends): X 0–407, Y 0–407, Z 62–420 (home X 1 / Y 406 / Z 419; the 2026-11-26 measurement was wrong). Z min 62 comes from the 455 nm head and applies to both heads until the 1064 nm head is measured; a work area per head needs a profile extension then. May be adjusted later. |
 | 2026-11-24 | C16: the rotary stages move to the servo's own position mode (multi-turn absolute), opt-in until the hardware test. P3.2 header: a mismatch is **refused**; several `JH key=value` lines (readable by hand); relative `J1` paths are the rule with a header. |
 | 2026-11-24 | Phase 3 scope: (3) the controller **checks** that a job fits the machine / head (J-code header, old J-codes without header still accepted); (4) laser-off at the end may be sent twice (job footer + controller) – no conflict; (5) **no BildHatcher changes before v3.0** – phase 3 defines the format, the controller reads it optionally; (6) run log as files in a default output folder, one per job, named by the start time stamp. P2.6 before phase 3. Hotkeys F9 / F12 confirmed. |
 | 2026-11-23 | Branch `revision_2.0` created from `main` (`3605785`, contains `stored_pos`). |
@@ -453,4 +458,5 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-11-29 | P5.1: B27 – a removed process step no longer gets position updates (UI only, nothing sent to the machine changes) | `0d9683e` |
 | 2026-11-29 | P5.1: B28 – stored positions show up in the list again (UI only) | `26eff77` |
 | 2026-11-29 | P5.1: hardware test results so far (455 nm: 3.2–3.5, 3.14 work area; recordings connect_455, jog_and_wp, short_job, pause_resume) | `7efd694` |
-| 2026-11-29 | P5.1 UI review: opaque drop-down lists, no wheel on fields, preset arrow in step size / speed | see git log |
+| 2026-11-29 | P5.1 UI review: opaque drop-down lists, no wheel on fields, preset arrow in step size / speed | `5f3ac6b` |
+| 2026-11-29 | P5.1: work area from the measured travel (X 0–407, Y 0–407, Z 62–420) | see git log |

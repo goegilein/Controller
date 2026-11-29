@@ -10,6 +10,8 @@ from machine_bridge import config_from_settings
 from machine_core.profile import ProfileError, apply, find_profile, load_profile
 from machine_core.worker import ArtisanConfig
 
+pytestmark = pytest.mark.real_work_area   # these tests check the profile's own values
+
 BUNDLED = Path(__file__).resolve().parents[1] / "profiles"
 BILDHATCHER = {  # the fields of BildHatcher's machine_profiles/snapmaker_artisan_40w.json (2.x, flat)
     "name": "Snapmaker Artisan 40W", "header": ["G90", "G21"], "footer": ["M5", "M9"],
@@ -42,6 +44,7 @@ def test_bundled_profile_gives_todays_values():
     default = ArtisanConfig()
     assert {f.name: getattr(config, f.name) for f in fields(config)} == \
            {f.name: getattr(default, f.name) for f in fields(default)}
+    assert config.work_area == ((0, 407), (0, 407), (62, 420))                # measured 2026-11-29 (P5.1)
 
 
 def test_bildhatcher_layout_with_a_machine_section(tmp_path):
