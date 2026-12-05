@@ -24,11 +24,12 @@ problem into a file `tests/hardware/release_2.0/<step>.log`, and note the step i
 
 | Step | What to do | Expected | Result |
 |---|---|---|---|
-| 1.1 | `git pull` on branch `revision_2.0`. Run from source (`python main_Controller.py`) or build the exe (`python build_executable.py` → `dist\`). | starts; the window title shows 2.0.0 | |
+| 1.1 | `git pull` on branch `revision_2.0`. Run from source (`python main_Controller.py`) or build the exe (`python build_executable.py` → `dist\`). | starts; the window title shows 2.0.0 ||
 | 1.2 | First start. If 2.0 is **not** in the v1.0 folder, close it and start once with `--migrate-from "<v1.0 folder>\settings"`. (24) | a message lists the copied files: `Default_Settings.json`, `stored_positions.json`, `custom_sample_holders.json` | |
 | 1.3 | Check the taken-over data. (24) | stored positions, sample holders, camera calibration and ports are as in v1.0 | |
 | 1.4 | Start v1.0 once and close it again. (24) | v1.0 still starts with its own files | |
 | 1.5 | Connect, then open `Documents\MachineControl\profiles\snapmaker_artisan.json`. (23) | no profile warning on connect; the laser offsets are the ones from the old settings | |
+All OK
 
 ## 2. Recordings for the simulator (part A of the checklist)
 
