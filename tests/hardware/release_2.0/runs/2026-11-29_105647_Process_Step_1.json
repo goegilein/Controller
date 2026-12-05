@@ -1,0 +1,138 @@
+{
+  "format": "machinecontrol-runlog/1",
+  "started": "2026-11-29T10:56:47+01:00",
+  "ended": "2026-11-29T10:58:21+01:00",
+  "result": "done",
+  "message": "",
+  "app_version": "2.0.0",
+  "machine": "snapmaker_artisan",
+  "toolhead": "laser455",
+  "laser_offset": [
+    -21.0,
+    0.0,
+    0.0
+  ],
+  "rotary_control_mode": "position",
+  "estimated_s": 81.8,
+  "problems": [],
+  "events": [],
+  "steps": [
+    {
+      "name": "Process Step 1",
+      "file": "E:/Projekte/Laser/455_projekte/001_Testmuster/Schnitt-Tests/100Pwr_5-10mms_const-var_half-full.jcode",
+      "file_sha256": "f972f2b61e2ec3f65412427d914a356ff563534cee32fb851d9debafaeb96d90",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          231.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          183.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          72.4
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rot_motor_id": null,
+      "rot_base": 0.0,
+      "header": {},
+      "segments": [
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-1_cluster-1.nc",
+          "sha256": "aa51c440c8acfa79a9c0390689d73fd3f96636f62a1972306d344d3f7e566596",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-2_cluster-1.nc",
+          "sha256": "6e9f4a875e1f56de3829f68633a83e80a4bae185b69e69b67b4b0962d274cf3d",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-3_cluster-1.nc",
+          "sha256": "60dfe847aa6a4d528ef9c3845489ba93eab721faf74465fe610e25de3d57cb3d",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-4_cluster-1.nc",
+          "sha256": "f7e688d813d771ccfe19861eca4c12d1735fc2cdc0f1a314fc06f0e972a7931b",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-5_cluster-1.nc",
+          "sha256": "2dd12a80e731c695dde3899cc6cf1925cfc69df16de9b48a160e4a09e1f870d5",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-6_cluster-1.nc",
+          "sha256": "1bf592667a336a9c9dc315deecf5d9c8f90675371025f6d5794da7e193c01a52",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-7_cluster-1.nc",
+          "sha256": "38c2f87b714f1bf5e7a29ee60dea2225710201decadc0b6aa81dc8b9deb72ee1",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\455_projekte\\001_Testmuster\\Schnitt-Tests\\100Pwr_5-10mms_const-var_half-full_block-8_cluster-1.nc",
+          "sha256": "8e5567ef01b86294a2bf71ca1769381dab5ccf0fb11dcee3ee816e0eb0701a79",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ],
+  "duration_s": 93.8
+}
