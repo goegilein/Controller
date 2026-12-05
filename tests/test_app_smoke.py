@@ -143,6 +143,20 @@ def test_add_current_position_shows_up_in_the_list(app):
     assert app.gui.stored_position_listWidget.count() == rows + 1
 
 
+def test_the_error_can_be_read_also_after_the_acknowledge(app, monkeypatch):
+    """P5.1: an error could only be acknowledged; its text was in the status bar for a moment."""
+    shown = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "exec", lambda box: shown.append(box.text()))
+    assert not app.bar.error_info_button.isEnabled()
+    app.sim.fail_after = len(app.sim.trace)                                 # the cable is pulled
+    pump(lambda: "ERROR" in app.bar.state_label.text(), timeout=15, what="error shown")
+    assert app.bar.error_info_button.isEnabled() and "connection lost" in app.bar.state_label.toolTip()
+    app.bar.ack_button.click()
+    pump(lambda: "ERROR" not in app.bar.state_label.text(), timeout=15, what="acknowledged")
+    app.bar.error_info_button.click()
+    assert len(shown) == 1 and "connection lost" in shown[0]
+
+
 def test_stops_need_confirmation(qapp):
     a = App(confirm=lambda *args: False)
     a.ac.connect()

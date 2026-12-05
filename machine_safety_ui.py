@@ -1,10 +1,13 @@
-"""Machine bar (REVISION_PLAN.md P2.8c): machine state, software Stop and E-stop, error acknowledge.
+"""Machine bar (REVISION_PLAN.md P2.8c): machine state, software Stop and E-stop, error acknowledge and the
+error's text (P5.1: "Error info" shows the last error, also after it was acknowledged).
 
 Both stops ask for confirmation (C2: the Artisan has a hardware E-stop; the software ones are secured by a question).
 Enter confirms – the confirm button is the default. Hotkeys work in the whole application:
     F9  = Stop     (quick stop M410, laser off; the head stays where it is)
     F12 = E-stop   (M112: the firmware halts; restart the machine, then reconnect and home)
 """
+import time
+
 from PyQt6 import QtCore, QtGui, QtWidgets
 
 import theme
@@ -61,6 +64,13 @@ class MachineBar(QtWidgets.QToolBar):
         self.ack_button.clicked.connect(self.ac.acknowledge_error)
         self.addWidget(self.ack_button)
 
+        self.last_error = None                 # (time, message) of the last error; kept after the acknowledge
+        self.error_info_button = QtWidgets.QPushButton("Error info")
+        self.error_info_button.setToolTip("Show the last error")
+        self.error_info_button.setEnabled(False)
+        self.error_info_button.clicked.connect(self.show_error)
+        self.addWidget(self.error_info_button)
+
         spacer = QtWidgets.QWidget()
         spacer.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, QtWidgets.QSizePolicy.Policy.Preferred)
         self.addWidget(spacer)
@@ -106,6 +116,8 @@ class MachineBar(QtWidgets.QToolBar):
         self.stop_button.setEnabled(connected)
         self.estop_button.setEnabled(connected)
         self.ack_button.setEnabled(state == "error")
+        if reason and state in ("error", "estop"):
+            self._remember_error(reason)
         if reason:
             self.status_bar.showMessage(f"{text}: {reason}", 10000)
 
@@ -121,7 +133,27 @@ class MachineBar(QtWidgets.QToolBar):
             self.theme_button.setChecked(value == "light")     # switches through set_bright
 
     def on_error(self, message):
+        self._remember_error(message)
         self.status_bar.showMessage(f"ERROR: {message}")
+
+    def _remember_error(self, message):
+        if self.last_error is not None and self.last_error[1] == message:
+            return                             # the same error as event and as state reason
+        self.last_error = (time.strftime("%H:%M:%S"), message)
+        self.error_info_button.setEnabled(True)
+        self.state_label.setToolTip(f"Last error ({self.last_error[0]}): {message}")
+
+    def show_error(self):
+        if self.last_error is None:
+            return
+        when, message = self.last_error
+        box = QtWidgets.QMessageBox(self.window())
+        box.setIcon(QtWidgets.QMessageBox.Icon.Information)
+        box.setWindowTitle("Last error")
+        box.setText(f"{when}: {message}")
+        box.setInformativeText("The full history is in Documents\\MachineControl\\logs\\protocol.log.")
+        box.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.exec()
 
     def request_stop(self):
         if not self.stop_button.isEnabled():

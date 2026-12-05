@@ -99,7 +99,10 @@ class MachineWorker:
             self._queue.put(command)
 
     def shutdown(self, timeout=3.0):
-        """App exit: laser off, close the port, end the thread."""
+        """App exit: laser off, close the port, end the thread. A running job, move or jog is stopped first like the
+        Stop button (M410, laser off) – else the machine runs its planner empty after the port is closed (P5.1, 3.13)."""
+        if self._jog or self.state.state in (S.BUSY, S.RUNNING, S.PAUSED):
+            self._stop()
         self._queue.put(_Shutdown())
         self._thread.join(timeout)
 

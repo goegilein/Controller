@@ -215,6 +215,20 @@ def test_stop_during_a_job(tmp_path):
     rig.close()
 
 
+def test_app_exit_during_a_job_stops_the_machine(tmp_path):
+    """P5.1 (3.13): closing the app only switched the laser off and closed the port - the machine ran its planner empty."""
+    rig = slow_rig()
+    rig.worker.submit(long_job(tmp_path))
+    wait_for(lambda: any(armed for _, armed in burns(rig.sim)), what="burning")
+    rig.worker.shutdown()
+    sent = rig.sent()
+    after = sent[sent.index("M410"):]
+    assert after[:3] == ["M410", "M5", "M9"] and rig.state == "disconnected"
+    assert not any(line.startswith(("G0", "G1")) for line in after)
+    assert not rig.sim.laser_armed
+    rig.sim.close()
+
+
 def test_emergency_stop_during_a_job(tmp_path):
     rig = slow_rig()
     rig.worker.submit(long_job(tmp_path))

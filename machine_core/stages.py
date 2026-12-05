@@ -15,8 +15,7 @@ control ends:
 A crash that kills the process without atexit (power loss of the PC, kill) still leaves the last speed active – the
 servos have no watchdog in wheel mode (VERIFY in the STS3215 manual).
 
-Position mode (C16, `control_mode="position"`, opt-in until the hardware test tools/st3215_position_test.py has
-passed): the servo's own position loop in multi-turn absolute mode (mode 0, both angle limits 0, full-angle
+Position mode (C16, `control_mode="position"`, the app's default since the 2.0 hardware test, P5.1): the servo's own position loop in multi-turn absolute mode (mode 0, both angle limits 0, full-angle
 feedback). The PC only writes the goal (±32767 ticks ≈ ±8 motor turns) and watches the position; there is no PC
 PID, so no stick-slip hunting, and a dead PC leaves the servo standing at its last goal. Stop = goal := present
 position. (Step mode 3 is not used: its present position is the distance to the target, not a position.)

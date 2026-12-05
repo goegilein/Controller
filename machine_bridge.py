@@ -371,8 +371,8 @@ class RotaryFacade(RotaryStages):
         self.series = get("rotary_motors.series", "STS")
         self.gear_ratio = float(get("rotary_motors.gear_ratio", 3))     # applied on the next connect
         self.gear_ratios = {int(k): float(v) for k, v in (get("rotary_motors.gear_ratios", {}) or {}).items()}
-        mode = get("rotary_motors.control_mode", "wheel")     # C16: "position" after the hardware test
-        self.control_mode = mode if mode in ("wheel", "position") else "wheel"
+        mode = get("rotary_motors.control_mode", "position")  # C16: the default since the 2.0 hardware test (P5.1)
+        self.control_mode = mode if mode in ("wheel", "position") else "position"
         self.record_loop = bool(get("rotary_motors.record_loop", False))
 
     def _make_bus(self):

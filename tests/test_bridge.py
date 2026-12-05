@@ -140,6 +140,8 @@ def test_stop_and_emergency_stop(setup):
 
 def test_rotary_facade_simulator(qapp):
     rot = RotaryFacade()
+    assert rot.control_mode == "position"                                   # the default since the 2.0 test (P5.1)
+    rot.control_mode = "wheel"                                              # this test: v1.0's speed control
     rot.port = "simulator"
     seen, logs = [], []
     rot.set_connected_callback(seen.append)
