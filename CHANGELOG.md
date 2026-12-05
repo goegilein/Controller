@@ -51,6 +51,8 @@ Every change was tested on the simulated machine and on the Artisan
 - Gear ratio per motor in the settings (`gear_ratio`, `gear_ratios`), ready for the 5:1 upgrade.
 - Optional loop recording `rotary_motors.record_loop`.
 - Each rotary tab shows its own motor's position (B26).
+- The rotary board connects on the first try and again after a disconnect (B30): the port no longer resets the
+  ESP32 board, the connect waits up to 5 s for the board, and "no servo answers" is reported as an error.
 
 ### User interface
 
@@ -60,7 +62,7 @@ Every change was tested on the simulated machine and on the Artisan
 - Open drop-down lists are no longer transparent; the mouse wheel no longer changes values in spin boxes and
   drop-downs. Step size and axis speed take presets from an arrow inside the box.
 - Stored positions show up in the list again (B28); a removed process step no longer causes errors in the terminal
-  (B27).
+  (B27). The stored position rows fit the list on Full HD screens (B31).
 - `simulator` port for trying the app without a machine.
 
 ### User data

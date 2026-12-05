@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 import numpy as np
-from PyQt6 import uic
+from PyQt6 import QtCore, QtWidgets, uic
 from PyQt6.QtWidgets import QListWidgetItem, QApplication, QInputDialog, QLineEdit
 from PathManager import get_gui_file_path, get_settings_path
 import theme
@@ -670,6 +670,10 @@ class StoredPoints():
                 self.list_widget = getattr(gui, "stored_points_listWidget", None)
 
         self.stored_position_listWidget = self.list_widget
+        if self.list_widget is not None:
+            # B31: the rows shrink to the list's width (their name field gives way), no horizontal scrolling
+            self.list_widget.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.list_widget.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
 
         self.add_point_button = add_button
         if self.add_point_button is None and gui is not None:
@@ -843,7 +847,9 @@ class StoredPoints():
         widget = theme.load_ui(self.widget_path)
         widget.point = point
         item = QListWidgetItem()
-        item.setSizeHint(widget.sizeHint())
+        # B31: the row's minimum width, not its preferred one – the list then gives the row its full width, and on a
+        # narrower window (Full HD) the name field shrinks instead of the buttons being cut off at the right
+        item.setSizeHint(QtCore.QSize(widget.minimumSizeHint().width(), widget.sizeHint().height()))
         self.list_widget.addItem(item)
         self.list_widget.setItemWidget(item, widget)
 

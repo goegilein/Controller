@@ -143,6 +143,26 @@ def test_add_current_position_shows_up_in_the_list(app):
     assert app.gui.stored_position_listWidget.count() == rows + 1
 
 
+def test_stored_position_rows_fit_a_narrow_list(app, tmp_path):
+    """B31: on Full HD the rows were wider than the list and their buttons cut off at the right."""
+    lw = QtWidgets.QListWidget()
+    sp = Maschine_Helper.StoredPoints(list_widget=lw, file_path=tmp_path / "stored_positions.json")
+    sp.add_point(41.0, 406.0, 419.0)
+    row = lw.itemWidget(lw.item(0))
+    lw.show()
+    smallest = row.minimumSizeHint().width()                                  # depends on the style sheet
+    for width in (smallest + 40, smallest + 300):
+        lw.resize(width, 300)
+        for _ in range(5):
+            QtWidgets.QApplication.processEvents()
+        lw.doItemsLayout()                                                    # the list lays out its rows delayed
+        viewport = lw.viewport().width()
+        assert row.geometry().right() < viewport and row.width() > viewport - 20          # fits and fills the list
+        assert row.remove_button.geometry().right() <= row.width()
+    assert lw.horizontalScrollBar().maximum() == 0
+    lw.close()
+
+
 def test_the_error_can_be_read_also_after_the_acknowledge(app, monkeypatch):
     """P5.1: an error could only be acknowledged; its text was in the status bar for a moment."""
     shown = []

@@ -46,6 +46,25 @@ class StageFrameError(StageError):
 
 # --------------------------------------------------------------------------- buses
 
+def _open_without_reset(handler):
+    """Open the PortHandler's port with DTR and RTS inactive (B30). The Waveshare servo driver is an ESP32 with the
+    usual auto-reset circuit on DTR/RTS: pyserial's default open toggles both lines and can reset the board, which
+    then needs seconds (Wi-Fi, ping of all servos) before it forwards packets again – the pings of the connect get
+    no answer. Same settings as PortHandler.setupPort otherwise."""
+    import serial
+    ser = serial.Serial(baudrate=handler.baudrate, bytesize=serial.EIGHTBITS, timeout=0)
+    ser.port = handler.port_name
+    ser.dtr = False
+    ser.rts = False
+    try:
+        ser.open()
+    except (serial.SerialException, OSError) as e:
+        raise StageError(f"cannot open {handler.port_name}: {e}") from e
+    ser.reset_input_buffer()
+    handler.ser, handler.is_open = ser, True
+    handler.tx_time_per_byte = (1000.0 / handler.baudrate) * 10.0
+
+
 class ScservoBus:
     """The real servo board (libraries.scservo_sdk). read_pos / write_speed return None / False on a comm error."""
 
@@ -53,8 +72,7 @@ class ScservoBus:
         from libraries.scservo_sdk import COMM_SUCCESS, PortHandler, scscl, sms_sts
         self._ok = COMM_SUCCESS
         self.port = PortHandler(port)
-        if not self.port.openPort():
-            raise StageError(f"cannot open {port}")  # PortHandler default baud rate, as in v1.0
+        _open_without_reset(self.port)       # PortHandler default baud rate, as in v1.0
         self.driver = scscl(self.port) if series == "SC" else sms_sts(self.port)
 
     def ping(self, sid):
@@ -470,7 +488,7 @@ class LoopRecorder:
 
 class RotaryStages:
     def __init__(self, bus_factory, gear_ratio=3, loop_interval=0.02, max_failures=5, move_timeout=100.0,
-                 on_log=None, gear_ratios=None, control_mode="wheel", recorder=None):
+                 on_log=None, gear_ratios=None, control_mode="wheel", recorder=None, boot_wait=5.0):
         self.bus_factory = bus_factory     # () -> bus
         self.gear_ratio = gear_ratio       # C8: 3:1 (GT2 20:60); 5:1 upgrade planned -> per motor in gear_ratios
         self.gear_ratios = dict(gear_ratios or {})  # {motor id: ratio}, overrides gear_ratio
@@ -482,6 +500,7 @@ class RotaryStages:
             raise ValueError(f"unknown rotary control mode {control_mode!r}")
         self.control_mode = control_mode   # C16: "wheel" = v1.0 PID on the PC, "position" = the servo's own loop
         self.recorder = recorder           # (time, id, target ticks, actual ticks, command) per cycle, or None
+        self.boot_wait = boot_wait         # s: connect waits this long for a first servo answer (B30)
         self.bus = None
         self.motors = []
         self.fault = None
@@ -499,23 +518,14 @@ class RotaryStages:
         if self.bus is not None:
             return
         bus = self.bus_factory()
-        position = self.control_mode == "position"
-        motors = []
-        for sid in range(1, 10):
-            if bus.ping(sid):
-                if position:
-                    bus.setup_position_mode(sid)   # before the read: the feedback changes to the full angle
-                pos = bus.read_pos(sid)
-                if pos is None:
-                    continue
-                if not position:
-                    bus.setup_wheel_mode(sid)
-                kind = ServoPositionMotor if position else StageMotor
-                motor = kind(sid, raw_position=pos, gear_ratio=self.gear_ratios.get(sid, self.gear_ratio))
-                if hasattr(bus, "clock"):
-                    motor.clock = bus.clock
-                    motor.last_update_time = motor.clock()
-                motors.append(motor)
+        try:
+            motors = self._setup_motors(bus)
+        except BaseException:
+            try:
+                bus.close()                    # B30: a failed connect must not keep the port open
+            except Exception:
+                pass
+            raise
         with self.lock:
             self.bus, self.motors, self.fault = bus, motors, None
         self._halt.clear()
@@ -525,6 +535,38 @@ class RotaryStages:
             atexit.register(self._stop_at_exit)
             self._atexit = True
         self.on_log(f"rotary stages ({self.control_mode} mode): motors {[mo.ID for mo in motors]}")
+
+    def _find_motors(self, bus):
+        """Ids 1-9 that answer a ping. B30: the ESP32 board may still be booting after a reset (it forwards packets
+        only seconds later), so no answer is retried up to `boot_wait` s; still none -> StageError."""
+        deadline = time.monotonic() + self.boot_wait
+        while True:
+            ids = [sid for sid in range(1, 10) if bus.ping(sid)]
+            if ids:
+                return ids
+            if time.monotonic() >= deadline:
+                raise StageError(f"no servo answers (waited {self.boot_wait:g} s) – board powered and in serial "
+                                 f"forwarding mode, right port?")
+            time.sleep(0.25)
+
+    def _setup_motors(self, bus):
+        position = self.control_mode == "position"
+        motors = []
+        for sid in self._find_motors(bus):
+            if position:
+                bus.setup_position_mode(sid)   # before the read: the feedback changes to the full angle
+            pos = bus.read_pos(sid)
+            if pos is None:
+                continue
+            if not position:
+                bus.setup_wheel_mode(sid)
+            kind = ServoPositionMotor if position else StageMotor
+            motor = kind(sid, raw_position=pos, gear_ratio=self.gear_ratios.get(sid, self.gear_ratio))
+            if hasattr(bus, "clock"):
+                motor.clock = bus.clock
+                motor.last_update_time = motor.clock()
+            motors.append(motor)
+        return motors
 
     def _stop_at_exit(self):
         """Interpreter exit: speed 0 and close; the UI that would show a log line may already be gone."""

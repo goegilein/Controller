@@ -288,3 +288,73 @@ def test_position_mode_without_correction_success_still_reaches_within_accept():
     assert s.move_to_angle(1, 10, wait_for_position=True, timeout=30) is True
     assert 1 < abs(bus.motors[1]["pos"] - s.motors[0].ticks(10)) <= 4 and "ticks from the target" in logs[-1]
     s.disconnect()
+
+
+# --------------------------------------------------------------------------- B30: connect to the ESP32 board
+
+class BootingBus(SimStageBus):
+    """The ESP32 board after a reset: no servo answers for the first `silent_pings` pings."""
+
+    def __init__(self, ids=(1,), silent_pings=0):
+        super().__init__(ids, cycle_dt=0.02)
+        self.silent_pings = silent_pings
+
+    def ping(self, sid):
+        if self.silent_pings > 0:
+            self.silent_pings -= 1
+            return False
+        return super().ping(sid)
+
+
+def test_connect_waits_for_the_booting_board():
+    bus = BootingBus((1, 2), silent_pings=20)                                # two full scans without an answer
+    s = RotaryStages(lambda: bus, boot_wait=3)
+    s.connect()
+    assert [mo.ID for mo in s.motors] == [1, 2]
+    s.disconnect()
+
+
+def test_no_answer_fails_closes_the_port_and_a_reconnect_works():
+    buses = [BootingBus((1,), silent_pings=10 ** 6), BootingBus((1,))]
+    s = RotaryStages(lambda: buses.pop(0), boot_wait=0.3)
+    with pytest.raises(StageError, match="no servo answers"):
+        s.connect()
+    assert not s.connected
+    s.connect()
+    assert [mo.ID for mo in s.motors] == [1]
+    s.disconnect()
+
+
+def test_a_failed_setup_closes_the_port():
+    bus = SimStageBus((1,), cycle_dt=0.02)
+
+    def broken(sid):
+        raise StageError("motor 1: cannot read the phase register")
+    bus.setup_position_mode = broken
+    s = RotaryStages(lambda: bus, control_mode="position")
+    with pytest.raises(StageError):
+        s.connect()
+    assert bus.closed and not s.connected
+
+
+def test_the_real_port_opens_without_toggling_dtr_and_rts(monkeypatch):
+    """The ESP32's auto-reset circuit: DTR / RTS must already be inactive when the port opens."""
+    import serial
+    from machine_core.stages import _open_without_reset
+    from libraries.scservo_sdk import PortHandler
+    opened = []
+
+    class FakeSerial:
+        def __init__(self, **kw):
+            self.kw, self.port, self.dtr, self.rts = kw, None, True, True
+
+        def open(self):
+            opened.append((self.port, self.dtr, self.rts, self.kw["baudrate"]))
+
+        def reset_input_buffer(self):
+            pass
+
+    monkeypatch.setattr(serial, "Serial", FakeSerial)
+    handler = PortHandler("COM6")
+    _open_without_reset(handler)
+    assert opened == [("COM6", False, False, 115200)] and handler.is_open
