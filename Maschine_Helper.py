@@ -1,9 +1,10 @@
 import json
 from pathlib import Path
 import numpy as np
-from PyQt6 import uic
+from PyQt6 import QtCore, QtWidgets, uic
 from PyQt6.QtWidgets import QListWidgetItem, QApplication, QInputDialog, QLineEdit
 from PathManager import get_gui_file_path, get_settings_path
+import theme
 
 class MaschineHelpers():
     def __init__(self, gui, controller):
@@ -50,7 +51,7 @@ class CircleFitter():
         self.point_list.append(point)
 
         # put widget it into the list
-        widget = uic.loadUi(self.widget_path)
+        widget = theme.load_ui(self.widget_path)
         item = QListWidgetItem()
         item.setSizeHint(widget.sizeHint())
         self.circle_fit_listWidget.addItem(item)
@@ -230,7 +231,7 @@ class RectangleFitter():
     def setup_gui(self):
         for text in ["LEFT:", "RIGHT:", "TOP:", "BOTTOM:"]:
             # put widget it into the list
-            widget = uic.loadUi(self.widget_path)
+            widget = theme.load_ui(self.widget_path)
             item = QListWidgetItem()
             item.setSizeHint(widget.sizeHint())
             self.rectangle_fit_listWidget.addItem(item)
@@ -457,7 +458,7 @@ class CustomSampleHolders():
             pt_data = holder_cfg.get(pt_key, {})
             pt_name = pt_data.get("Name", pt_key)
 
-            widget = uic.loadUi(self.widget_path)
+            widget = theme.load_ui(self.widget_path)
             item = QListWidgetItem()
             item.setSizeHint(widget.sizeHint())
             self.custom_holders_listWidget.addItem(item)
@@ -615,7 +616,8 @@ class CustomSampleHolders():
                     float(self.measured_center[0]),
                     float(self.measured_center[1]),
                     float(self.measured_center[2]),
-                    name=pos_name
+                    name=pos_name,
+                    rotation=self.rotation_matrix,  # keep the holder's rotation for process steps (P2.6)
                 )
 
     def reset_center_display(self):
@@ -662,13 +664,22 @@ class StoredPoints():
         # Main controls for stored points
         self.list_widget = list_widget
         if self.list_widget is None and gui is not None:
-            self.list_widget = getattr(gui, "stored_position_listWidget", None) or getattr(gui, "stored_points_listWidget", None)
+            # "is None", not "or": an empty QListWidget is falsy (B28)
+            self.list_widget = getattr(gui, "stored_position_listWidget", None)
+            if self.list_widget is None:
+                self.list_widget = getattr(gui, "stored_points_listWidget", None)
 
         self.stored_position_listWidget = self.list_widget
+        if self.list_widget is not None:
+            # B31: the rows shrink to the list's width (their name field gives way), no horizontal scrolling
+            self.list_widget.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.list_widget.setResizeMode(QtWidgets.QListView.ResizeMode.Adjust)
 
         self.add_point_button = add_button
         if self.add_point_button is None and gui is not None:
-            self.add_point_button = getattr(gui, "add_stored_position_button", None) or getattr(gui, "add_stored_point_button", None)
+            self.add_point_button = getattr(gui, "add_stored_position_button", None)
+            if self.add_point_button is None:
+                self.add_point_button = getattr(gui, "add_stored_point_button", None)
 
         self.add_stored_position_button = self.add_point_button
 
@@ -769,7 +780,7 @@ class StoredPoints():
             return None
         return self.add_point(pos[0], pos[1], pos[2], name=name, save=save)
 
-    def add_point(self, x=None, y=None, z=None, name=None, save=True):
+    def add_point(self, x=None, y=None, z=None, name=None, save=True, rotation=None):
         """
         Add a point to the stored list.
         Can be called with coordinates (x, y, z), a Point object, a list/tuple of coords,
@@ -800,6 +811,10 @@ class StoredPoints():
                 point.name = name
         else:
             point = Point(x, y, z, name=name)
+        if rotation is not None:
+            point.rotation = [[float(v) for v in row] for row in rotation]
+        elif isinstance(x, Point) and x.rotation is not None:
+            point.rotation = x.rotation
 
         # Enforce unique name
         if point.name is not None:
@@ -829,10 +844,12 @@ class StoredPoints():
 
     def _create_point_widget(self, point):
         """Create and configure the UI widget item for a point in the list widget."""
-        widget = uic.loadUi(self.widget_path)
+        widget = theme.load_ui(self.widget_path)
         widget.point = point
         item = QListWidgetItem()
-        item.setSizeHint(widget.sizeHint())
+        # B31: the row's minimum width, not its preferred one – the list then gives the row its full width, and on a
+        # narrower window (Full HD) the name field shrinks instead of the buttons being cut off at the right
+        item.setSizeHint(QtCore.QSize(widget.minimumSizeHint().width(), widget.sizeHint().height()))
         self.list_widget.addItem(item)
         self.list_widget.setItemWidget(item, widget)
 
@@ -851,7 +868,7 @@ class StoredPoints():
             def on_name_text_changed(text):
                 stripped = text.strip()
                 if not stripped or self.name_exists(stripped, exclude_point=point):
-                    widget.position_name_lineEdit.setStyleSheet("border: 1px solid red; background-color: #ffe6e6;")
+                    widget.position_name_lineEdit.setStyleSheet(f"border: 1px solid {theme.signal('error')};")
                     widget.position_name_lineEdit.setToolTip("Name must be unique and non-empty")
                 else:
                     widget.position_name_lineEdit.setStyleSheet("")
@@ -998,7 +1015,7 @@ class StoredPoints():
                     clean_name = str(name).strip() if name is not None else ""
                     if not clean_name or self.name_exists(clean_name):
                         clean_name = self.generate_unique_name(base_prefix=clean_name + "_" if clean_name else "Pos_")
-                    self.add_point(x, y, z, name=clean_name, save=False)
+                    self.add_point(x, y, z, name=clean_name, save=False, rotation=item.get("rotation"))
             elif isinstance(item, (list, tuple)) and len(item) >= 3:
                 self.add_point(item[0], item[1], item[2], save=False)
 
@@ -1034,11 +1051,12 @@ class StoredPoints():
 
 
 class Point():
-    def __init__(self, x=None, y=None, z=None, name=None):
+    def __init__(self, x=None, y=None, z=None, name=None, rotation=None):
         self.X = x
         self.Y = y
         self.Z = z
         self.name = name
+        self.rotation = rotation  # optional 3×3 part rotation in machine coordinates (e.g. from a holder fit, P2.6)
     
     def set_pos(self, x, y, z):
         self.X = x
@@ -1052,6 +1070,8 @@ class Point():
         d["x"] = float(self.X) if self.X is not None else None
         d["y"] = float(self.Y) if self.Y is not None else None
         d["z"] = float(self.Z) if self.Z is not None else None
+        if self.rotation is not None:
+            d["rotation"] = [[float(v) for v in row] for row in self.rotation]
         return d
 
     @classmethod
@@ -1062,7 +1082,7 @@ class Point():
         y = data.get("y", data.get("Y"))
         z = data.get("z", data.get("Z"))
         name = data.get("name", data.get("Name"))
-        return cls(x, y, z, name=name)
+        return cls(x, y, z, name=name, rotation=data.get("rotation"))
 
     def __repr__(self):
         name_str = f", name='{self.name}'" if self.name is not None else ""

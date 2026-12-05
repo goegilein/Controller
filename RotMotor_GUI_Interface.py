@@ -3,6 +3,7 @@ from BaseClasses import BaseClass, SignalEmitter, TextLogger
 import RotMotor_Cotroller
 from PyQt6 import uic
 from PathManager import get_gui_file_path
+import theme
 
 class RotMotorInterface(BaseClass):
     def __init__(self, gui, rot_motor_controller: RotMotor_Cotroller.RotMotorCotroller):
@@ -47,7 +48,7 @@ class RotMotorInterface(BaseClass):
             layout.setContentsMargins(8, 8, 8, 8)
             layout.setSpacing(8)
 
-            widget = uic.loadUi(self.widget_path)
+            widget = theme.load_ui(self.widget_path)
             self.connect_widget_callbacks(widget, motor)
 
             layout.addWidget(widget)
@@ -99,11 +100,13 @@ class RotMotorInterface(BaseClass):
         widget.pos_step_button.clicked.connect(lambda _, d=1: move_by_steps(d))
         widget.neg_step_button.clicked.connect(lambda _, d=-1: move_by_steps(d))
 
-        #position tracking
-        self.position_emitter = SignalEmitter()
+        #position tracking: one emitter per motor (v1.0 overwrote self.position_emitter, so every motor showed in the
+        #last tab and the earlier emitters were garbage collected – B26)
+        position_emitter = SignalEmitter()
+        self.position_emitters = getattr(self, "position_emitters", []) + [position_emitter]
 
         def update_pos_threadsave(position):
-            self.position_emitter.float_signal.emit(position)
+            position_emitter.float_signal.emit(position)
 
         def update_current_position(position):
             widget.current_pos_spinbox.blockSignals(True)
@@ -113,7 +116,7 @@ class RotMotorInterface(BaseClass):
             widget.current_pos_spinbox.blockSignals(False)
             widget.home_pos_spinbox.blockSignals(False)
 
-        self.position_emitter.float_signal.connect(update_current_position)
+        position_emitter.float_signal.connect(update_current_position)
         motor.set_position_changed_callback(update_pos_threadsave)
 
 

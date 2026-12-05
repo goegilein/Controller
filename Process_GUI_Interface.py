@@ -3,6 +3,7 @@ from PyQt6.QtWidgets import QListWidgetItem, QFileDialog
 from BaseClasses import BaseClass, TextLogger, SignalEmitter
 from PyQt6.QtGui import QIcon#
 from PathManager import get_gui_file_path
+import theme
 import re
 
 class ProcessInterface(BaseClass):
@@ -60,7 +61,9 @@ class ProcessInterface(BaseClass):
         step = self.process_handler.add_process_step(name=name)
 
         # put widget it into the list
-        widget = uic.loadUi(self.widget_path)
+        widget = theme.load_ui(self.widget_path)
+        widget.axis_position_callback = None   # position callbacks of this step, removed with it (B27)
+        widget.rot_position_callback = None    # (motor, callback)
         item = QListWidgetItem()
         item.setSizeHint(widget.sizeHint())
         self.process_steps_listWidget.addItem(item)
@@ -84,6 +87,11 @@ class ProcessInterface(BaseClass):
         widget.set_current_pos_button.clicked.connect(lambda _, s=step, w=widget, b=True: self.set_step_wp(s,w,b))
         widget.go_to_wp_button.clicked.connect(lambda _, s=step: self.go_to_step_wp(s))
 
+        #part rotation (v2.0, P2.6): only with the machine-core process handler
+        if hasattr(self.process_handler, "set_step_from_stored_point"):
+            from step_rotation_ui import add_rotation_button
+            add_rotation_button(self, step, widget)
+
         #rotation motor
         self.set_available_rot_motors([widget])
         widget.rot_mot_combobox.currentTextChanged.connect(lambda _, s=step, w=widget: self.set_rot_motor_id(s,w))
@@ -94,16 +102,22 @@ class ProcessInterface(BaseClass):
 
         def update_axis_pos(position = None):
             abs_pos = self.process_handler.controller.abs_position
-
-            widget.rel_x_spinbox.setValue(abs_pos[0]-step.work_position[0])
-            widget.rel_y_spinbox.setValue(abs_pos[1]-step.work_position[1])
-            widget.rel_z_spinbox.setValue(abs_pos[2]-step.work_position[2])
+            if abs_pos is None:
+                return
+            if hasattr(self.process_handler, "part_coordinates"):  # part frame of a rotated step (P2.6)
+                rel = self.process_handler.part_coordinates(step, abs_pos)
+            else:
+                rel = [abs_pos[i] - step.work_position[i] for i in range(3)]
+            widget.rel_x_spinbox.setValue(rel[0])
+            widget.rel_y_spinbox.setValue(rel[1])
+            widget.rel_z_spinbox.setValue(rel[2])
         
         def threadsave_update_axies(position):
             position_emitter.list_signal.emit(position)
             
         position_emitter.list_signal.connect(update_axis_pos)
         self.process_handler.controller.add_position_changed_callback(threadsave_update_axies)  # Set the position changed callback to track position
+        widget.axis_position_callback = threadsave_update_axies  # removed again with the step (B27)
 
         #refresh combobox for bounding box run
         self.update_bounding_box_ui()
@@ -114,8 +128,11 @@ class ProcessInterface(BaseClass):
         :param index: Index of the process step to remove.
         """
         removed=self.process_handler.remove_process_step(process_step)
-        
+
         if removed: #update the gui as well
+            #stop the position updates first, they would write into the deleted widget (B27)
+            self._drop_callback(self.process_handler.controller, "position_changed_callbacks", widget.axis_position_callback)
+            self._drop_rot_position_callback(widget)
             for i in range(self.process_steps_listWidget.count()):
                 item = self.process_steps_listWidget.item(i)
                 if self.process_steps_listWidget.itemWidget(item) is widget:
@@ -128,6 +145,18 @@ class ProcessInterface(BaseClass):
         
         #refresh combobox for bounding box run
         self.update_bounding_box_ui()
+
+    @staticmethod
+    def _drop_callback(owner, attr, callback):
+        """Remove a callback from owner.<attr>. A new list is assigned, so a worker thread iterating the old one is not disturbed."""
+        if callback is not None:
+            setattr(owner, attr, [cb for cb in getattr(owner, attr) if cb is not callback])
+
+    def _drop_rot_position_callback(self, widget):
+        if widget.rot_position_callback is not None:
+            motor, callback = widget.rot_position_callback
+            self._drop_callback(motor, "position_changed_callback", callback)
+            widget.rot_position_callback = None
 
     def on_rows_moved(self, parent, start, end, dest, row):
         """
@@ -179,6 +208,15 @@ class ProcessInterface(BaseClass):
     def go_to_step_wp(self, process_step):
         self.process_handler.go_to_step_wp(process_step)
 
+    def refresh_step_widget(self, process_step, widget):
+        """Show the step's work position again (e.g. after it was taken from a stored position)."""
+        boxes = (widget.wp_x_spinbox, widget.wp_y_spinbox, widget.wp_z_spinbox, widget.wp_r_spinbox)
+        for box, value in zip(boxes, process_step.work_position):
+            box.blockSignals(True)
+            box.setValue(value)
+            box.blockSignals(False)
+        self.update_bounding_box_ui(reset_list=False)
+
     def set_step_nc_file(self, process_step, widget, browse_file=True):
         """
         Set the NC file for a process step based on UI input.
@@ -220,7 +258,7 @@ class ProcessInterface(BaseClass):
             except ValueError:
                 motor_id = None
         process_step.rot_motor_id = motor_id
-        
+        self._drop_rot_position_callback(widget)  #the previous motor no longer updates this step (B27)
 
         if motor_id is not None:
             motor = self.process_handler.rot_motor_controller.get_motor_by_id(motor_id)[0]
@@ -241,7 +279,8 @@ class ProcessInterface(BaseClass):
 
             position_emitter.float_signal.connect(update_current_position)
             motor.set_position_changed_callback(update_pos_threadsave)
-            
+            widget.rot_position_callback = (motor, update_pos_threadsave)
+
         else:
             widget.wp_r_spinbox.setEnabled(False)
             widget.wp_r_spinbox.setValue(0)
@@ -290,19 +329,15 @@ class ProcessInterface(BaseClass):
     
 
     def update_process_state(self, state):
+        # pictograms via PathManager, tinted for the theme (B19: the relative path broke in the exe)
         if state == "Running":
-            icon = QIcon("GUI_files/resources/pause.png")
-            self.toggle_process_button.setIcon(icon)
+            theme.set_icon(self.toggle_process_button, "pause.png")
             self.cancel_process_button.setEnabled(True)
         elif state == "Paused":
-            pass
-            icon = QIcon("GUI_files/resources/start.png")
-            self.toggle_process_button.setIcon(icon)
+            theme.set_icon(self.toggle_process_button, "start.png")
             self.cancel_process_button.setEnabled(True)
         elif state == "Idle":
-            pass
-            icon = QIcon("GUI_files/resources/start.png")
-            self.toggle_process_button.setIcon(icon)
+            theme.set_icon(self.toggle_process_button, "start.png")
             self.cancel_process_button.setEnabled(False)
 
     def run_bounding_box(self):

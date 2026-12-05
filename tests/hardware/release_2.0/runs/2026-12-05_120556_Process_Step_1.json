@@ -1,0 +1,88 @@
+{
+  "format": "machinecontrol-runlog/1",
+  "started": "2026-12-05T12:05:56+01:00",
+  "ended": "2026-12-05T12:06:09+01:00",
+  "result": "error",
+  "message": "connection lost: GetOverlappedResult failed (PermissionError(13, 'Zugriff verweigert', None, 5))",
+  "app_version": "2.0.0",
+  "machine": "snapmaker_artisan",
+  "toolhead": "laser1064",
+  "laser_offset": [
+    21.3,
+    -11.3,
+    0.0
+  ],
+  "rotary_control_mode": "position",
+  "estimated_s": 3844.7,
+  "problems": [],
+  "events": [],
+  "steps": [
+    {
+      "name": "Process Step 1",
+      "file": "E:/Projekte/Laser/1064_projekte/EigeneFlasche/Final_for_78mmDia_NEUER-SLICER.jcode",
+      "file_sha256": "79a36a2a7244bd2c22bc838264696f22e833f57de978a5058a8ded143c12d3b5",
+      "transform": [
+        [
+          1.0,
+          0.0,
+          0.0,
+          73.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0,
+          325.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0,
+          350.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "rot_motor_id": 1,
+      "rot_base": 76.23,
+      "header": {},
+      "segments": [
+        {
+          "file": "E:\\Projekte\\Laser\\1064_projekte\\EigeneFlasche\\Final_for_78mmDia_NEUER-SLICER_block-1_cluster-1.nc",
+          "sha256": "d66029de4059a2d9ef926388e781cb742763532e3b3e03abe6f28242573bc825",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            -103.78423693875246
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\1064_projekte\\EigeneFlasche\\Final_for_78mmDia_NEUER-SLICER_block-1_cluster-2.nc",
+          "sha256": "afa98b5c4c9a248f308d8d59c357ae4f1bd977ad581b82ae5bf3b4b699501268",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            0.04410719801901932
+          ]
+        },
+        {
+          "file": "E:\\Projekte\\Laser\\1064_projekte\\EigeneFlasche\\Final_for_78mmDia_NEUER-SLICER_block-1_cluster-3.nc",
+          "sha256": "0d1da6eacec7c15b691d209ae97ddffc65a865feeddbbe7dd988e8a86482ac96",
+          "ref": [
+            0.0,
+            0.0,
+            0.0,
+            103.87245133479051
+          ]
+        }
+      ]
+    }
+  ],
+  "duration_s": 12.6
+}

@@ -2,6 +2,7 @@
   "schema_version": "1.2.0",
   "artisan": {
     "default_connection_type": "usb",
+    "machine_profile": "snapmaker_artisan",
     "port": "COM7",
     "baudrate": 115200,
     "ip": "192.168.178.44",
@@ -60,9 +61,16 @@
       ]
     }
   },
+  "ui": {
+    "theme": "dark"
+  },
   "rotary_motors": {
     "port": "COM5",
-    "series": "STS"
+    "series": "STS",
+    "gear_ratio": 3,
+    "gear_ratios": {},
+    "control_mode": "position",
+    "record_loop": false
   },
   "overview_camera": {
     "camera_index": -1,

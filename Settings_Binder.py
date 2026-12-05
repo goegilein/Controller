@@ -3,16 +3,24 @@ from pathlib import Path
 from typing import Any, Dict, List, Callable, Optional, Union
 
 from PyQt6 import uic
+import theme
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGroupBox, QLabel, QLineEdit,
     QDoubleSpinBox, QSpinBox, QCheckBox, QPushButton, QFileDialog, QMessageBox,
-    QSizePolicy, QLayout
+    QSizePolicy, QLayout, QComboBox
 )
 
 # Adjust import to your module name
 import Settings_Manager as settings_module
 SettingsManager = settings_module.SettingsManager
+
+# settings with a fixed set of allowed values: shown as a drop-down instead of free text
+CHOICES: Dict[str, List[str]] = {
+    "rotary_motors.control_mode": ["wheel", "position"],   # C16: v1.0 PID on the PC / the servo's own position loop
+    "rotary_motors.series": ["STS", "SC"],
+    "ui.theme": ["dark", "light"],                          # P4.2
+}
 
 JsonObj = Dict[str, Any]
 JsonVal = Union[dict, list, str, int, float, bool, None]
@@ -35,7 +43,7 @@ class SettingsEditorWidget(QWidget):
         if not self._ui_path.exists():
             raise FileNotFoundError(f"Settings UI file not found: {self._ui_path}")
         # load the .ui into this instance so widgets are available as attributes
-        uic.loadUi(str(self._ui_path), self)
+        theme.load_ui(str(self._ui_path), self)
 
         # Reference to the target layout
         obj = getattr(self, "settings_verticalLayout", None)
@@ -193,7 +201,10 @@ class SettingsEditorWidget(QWidget):
         label.setMinimumWidth(180)
         row.addWidget(label)
 
-        editor, getter, connect_change = self._make_scalar_editor(value)
+        if path in CHOICES:
+            editor, getter, connect_change = self._make_choice_editor(CHOICES[path])
+        else:
+            editor, getter, connect_change = self._make_scalar_editor(value)
 
         # Settings -> UI
         def apply(val):
@@ -285,7 +296,7 @@ class SettingsEditorWidget(QWidget):
             w.setRange(-2_000_000_000, 2_000_000_000)
             def getter(): return int(w.value())
             def connect(cb): w.valueChanged.connect(cb)
-            return w, getter, connect
+            return theme.block_wheel(w), getter, connect
 
         # Float
         if isinstance(sample, float):
@@ -295,7 +306,7 @@ class SettingsEditorWidget(QWidget):
             w.setSingleStep(0.1)
             def getter(): return float(w.value())
             def connect(cb): w.valueChanged.connect(cb)
-            return w, getter, connect
+            return theme.block_wheel(w), getter, connect
 
         # String / None -> LineEdit
         w = QLineEdit()
@@ -304,8 +315,20 @@ class SettingsEditorWidget(QWidget):
         def connect(cb): w.editingFinished.connect(cb)
         return w, getter, connect
 
+    def _make_choice_editor(self, choices: List[str]) -> tuple[QWidget, Callable[[], Any], Callable[[Callable], None]]:
+        w = QComboBox()
+        w.addItems(choices)
+        def getter(): return w.currentText()
+        def connect(cb): w.currentTextChanged.connect(cb)
+        return theme.block_wheel(w), getter, connect
+
     def _apply_scalar_value(self, editor: QWidget, val: Any):
-        if isinstance(editor, QCheckBox):
+        if isinstance(editor, QComboBox):
+            text = "" if val is None else str(val)
+            if editor.findText(text) < 0:
+                editor.addItem(text)        # an unknown value in the file stays visible (and is not changed)
+            editor.setCurrentText(text)
+        elif isinstance(editor, QCheckBox):
             editor.setChecked(bool(val))
         elif isinstance(editor, QSpinBox):
             try: editor.setValue(int(val))
