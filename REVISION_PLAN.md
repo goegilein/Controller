@@ -138,7 +138,7 @@ Severity: **S** = safety (person, machine, workpiece), **F** = wrong function, *
 | B26 | F | Rotary tabs: `self.position_emitter` is overwritten per motor, so every motor's position is shown in the last tab and the earlier emitters are garbage collected. | [RotMotor_GUI_Interface.py:101-118](RotMotor_GUI_Interface.py#L101-L118) | P2 | fixed in v2.0 (P2.8c), simulator-tested – hardware check pending |
 | B27 | F | A removed process step keeps its position callbacks (axes and rotary motor): every position update then writes into the deleted widget → `RuntimeError: wrapped C/C++ object of type QDoubleSpinBox has been deleted` in the terminal. Changing a step's rotary motor also added another callback each time. Found in the P5.1 hardware test (v1.0 bug). | [Process_GUI_Interface.py](Process_GUI_Interface.py) `add_process_step`, `set_rot_motor_id` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
 | B29 | S | **Closing the app during a job does not stop the machine:** the exit only sends laser off (`M5`, `M9`) and closes the port, so the machine runs its planner empty (with the laser commands already in it) and does not answer until it is done – a restart could not connect. Found in the P5.1 hardware test, step 3.13. | [machine_core/worker.py](machine_core/worker.py) `shutdown` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
-| B30 | S | **Rotary board does not connect on the first start / after a disconnect:** the port opens but no servo answers ("motors []"); only a restart of the app helped. The ESP32 servo driver is reset by DTR / RTS on open and needs seconds before it forwards packets; the connect pinged at once. A failed setup also left the port open. | [machine_core/stages.py](machine_core/stages.py) `_open_without_reset`, `RotaryStages.connect` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
+| B30 | S | **Rotary board does not connect on the first start / after a disconnect:** the port opens but no servo answers ("motors []"); only a restart of the app helped. The ESP32 servo driver is reset by DTR / RTS on open and needs seconds before it forwards packets; the connect pinged at once. A failed setup also left the port open. | [machine_core/stages.py](machine_core/stages.py) `_open_without_reset`, `RotaryStages.connect` | P5.1 | fixed in v2.0 (P5.1), checked on the hardware 2026-12-05 |
 | B31 | U | **Stored positions cut off on Full HD:** each row took its preferred width (wider than the list) – the delete button was cut off. | [Maschine_Helper.py](Maschine_Helper.py) `StoredPoints` | P5.1 | fixed in v2.0 (P5.1) |
 | B28 | F | Stored positions are saved but never shown: `StoredPoints` looks up its list with `getattr(…) or getattr(…)`, and an empty `QListWidget` is falsy (`__len__` = `count()`), so it ends up without a list widget. "Add current position" seems to do nothing; the points still land in `stored_positions.json`. Found in the P5.1 hardware test, step 3.5 (v1.0 bug since `eaadde0`). | [Maschine_Helper.py](Maschine_Helper.py) `StoredPoints.__init__` | P5.1 | fixed in v2.0 (P5.1), simulator-tested – hardware check pending |
 
@@ -366,7 +366,7 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 
 ### Phase 5 – Release 2.0.0
 
-- [ ] P5.1 Hardware checklist (P0.5) passed on the Artisan, results in the work log.
+- [x] P5.1 Hardware checklist (P0.5) passed on the Artisan, results in the work log.
   Run sheet for the machine PC: [tests/RELEASE_2.0_TEST.md](tests/RELEASE_2.0_TEST.md) (filled in and pushed by the user).
   Fixed from the test so far: B27, B28; UI review 2026-11-29: open drop-down lists were transparent (the
   `QGroupBox QWidget` rule of P4.2 hit them, now opaque); the mouse wheel no longer changes spin boxes and drop-downs
@@ -402,9 +402,11 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
     driver is an ESP32 with the auto-reset circuit on DTR / RTS; opening the port can reset it, and it forwards
     packets only seconds later (Wi-Fi, servo scan). Now: port opened with DTR / RTS inactive, connect retries the
     scan up to 5 s, "no servo answers" is an error (not a connect without motors), and a failed connect closes the
-    port. Simulator-tested – hardware check pending. Changes only what the PC does on the rotary board's port, not
+    port. Checked on the hardware 2026-12-05 (user: connects every time, also after a disconnect). Changes only what the PC does on the rotary board's port, not
     what goes to the Artisan.
 - [ ] P5.2 Version 2.0.0, build script checked, PR to `main` when the user decides.
+  PR `revision_2.0` → `main` opened 2026-12-05 (user's decision); 3.16 is tested later, not part of it. Merge only
+  on the user's word.
   Prepared 2026-11-26: `version.json` 2.0.0, [CHANGELOG.md](CHANGELOG.md), probe build of the exe. Build script: no
   `settings` folder next to the exe any more (it would be taken as the 1.x data by the first-start migration, P4.1).
   Probe build OK (190 MB, starts, creates the user folder, migration message). Fixed on the way: the theme is
@@ -493,3 +495,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-11-29 | P5.1: work area from the measured travel (X 0–407, Y 0–407, Z 62–420) | `bd71543` |
 | 2026-12-05 | P5.1: hardware test completed (user); B29 stop on app exit, error info in the machine bar, position mode default; C14 partly answered | see git log |
 | 2026-12-05 | P5.1: B30 rotary board connect (no ESP32 reset on open, wait for the board, close on failure), B31 stored position rows on Full HD | see git log |
+| 2026-12-05 | P5.1 done (B30 checked on the hardware); P5.2: PR `revision_2.0` → `main` opened | see git log |
