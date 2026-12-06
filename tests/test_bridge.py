@@ -192,3 +192,21 @@ def test_rotary_facade_position_mode_and_loop_record(qapp, tmp_path, monkeypatch
     rot.disconnect()
     record = next((tmp_path / "logs").glob("rotary_loop_*.csv")).read_text(encoding="utf-8").splitlines()
     assert record[0] == "time,motor,target_ticks,actual_ticks,command" and len(record) > 5
+
+
+def test_rotary_reconnect_after_a_fault(qapp):
+    """B32: after a fault the status said "Disconnected" but connect refused with "already connected"."""
+    rot = RotaryFacade()
+    rot.port = "simulator"
+    seen, logs = [], []
+    rot.set_connected_callback(seen.append)
+    rot.set_log_callback(logs.append)
+    rot.connect()
+    first = rot.bus
+    first.raise_on_read = True                                              # the control loop faults
+    pump(lambda: rot.fault, what="fault")
+    assert not rot.is_connection_active() and "rotary stages stopped" in logs[-1]
+    rot.connect()                                                           # what the "connect" button does
+    assert rot.is_connection_active() and rot.bus is not first and first.closed
+    assert seen == [True, False, True]
+    rot.disconnect()

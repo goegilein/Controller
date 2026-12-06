@@ -391,6 +391,8 @@ class RotaryFacade(RotaryStages):
             cb(value)
 
     def _log(self, text, level="info"):
+        if level == "error":
+            protocol_log.note("rotary", f"error: {text}")   # B32: a fault was only in the UI log
         self.last_log = text if level == "info" else f"{level.upper()}: {text}"
 
     def set_log_callback(self, callback):
@@ -404,6 +406,11 @@ class RotaryFacade(RotaryStages):
             cb(self.connected)
 
     def connect(self):
+        if self.connected and self.fault:
+            # B32: after a fault the port is still open but the status shows "Disconnected" and offers "connect" –
+            # close it first, else connect refused with "already connected" and only an app restart helped
+            protocol_log.note("rotary", f"reconnect after fault: {self.fault}")
+            self.disconnect()
         if self.connected:
             self.last_log = "Rotary Motor Board already connected."
             return
