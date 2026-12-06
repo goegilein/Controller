@@ -153,3 +153,20 @@ def test_interpreter(name):
         "commands": [[f"{t:.6f}  {c}" for c, t in zip(cmds, times)] for cmds, times in zip(command_lists, time_lists)],
     }
     check_golden(f"interpret_{Path(name).stem}.json", json.dumps(result, indent=1) + "\n")
+
+
+def test_interpreter_resolves_relative_j1_paths(tmp_path, monkeypatch):
+    """BildHatcher 2.x exports a folder with relative J1 names: they are relative to the J-code, not to the app's
+    working folder. A missing segment fails the load (before, it was skipped and the step "loaded" with 0 s)."""
+    folder = tmp_path / "export"
+    folder.mkdir()
+    (folder / "my seg.nc").write_bytes((JOBS / "long_moves.nc").read_bytes())
+    jcode = folder / "job.jcode"
+    jcode.write_text("J0 X0 Y0 Z0 R0\nJ1 my seg.nc ; a name with a space\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)                                             # not the J-code's folder
+    reference = NCCodeInterpreter().interpret_nc_file(str(JOBS / "long_moves.nc"))
+    command_lists, time_lists, box, file_type, _ = NCCodeInterpreter().interpret_nc_file(str(jcode))
+    assert file_type == "jcode" and command_lists == reference[0] and time_lists == reference[1]
+    jcode.write_text("J0 X0 Y0 Z0 R0\nJ1 missing.nc\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing.nc"):
+        NCCodeInterpreter().interpret_nc_file(str(jcode))

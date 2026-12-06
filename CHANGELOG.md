@@ -8,6 +8,8 @@
   The run log records target / actual angle and ΔX per segment. Not yet tested on the machine.
 - The process step file dialog shows `.jcode` files by default.
 - B32: the rotary stages can be reconnected after a fault.
+- B33: a process step loads J-codes with relative `J1` names (BildHatcher 2.x export folder); a missing segment
+  file is an error instead of a step with 0 s.
 
 ## 2.0.0 – release candidate (2026-11-26, hardware test 2026-12-05)
 

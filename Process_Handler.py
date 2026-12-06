@@ -539,8 +539,11 @@ class NCCodeInterpreter():
                     jcode_command_list.append(command)
                     
                 elif command.startswith("J1"):
-                    parts = command.split()
-                    gcode_file_list.append([parts[1],wp])  # The G-code file name is the second part
+                    # the file is the rest of the line; a relative path is relative to the J-code's folder (JCODE_SPEC 1.2)
+                    gcode_path = command[2:].strip()
+                    if not os.path.isabs(gcode_path):
+                        gcode_path = os.path.join(os.path.dirname(os.path.abspath(file_path)), gcode_path)
+                    gcode_file_list.append([gcode_path,wp])
                     jcode_command_list.append(f"J1 {gcode_counter}")
                     gcode_counter += 1
 
@@ -577,7 +580,8 @@ class NCCodeInterpreter():
                 combined_bounding_box[3][1] = max(combined_bounding_box[3][1], wp[3])
 
             except Exception as e:
-                print(f"Failed to read G-code file {gcode_file}: {e}")
+                # a missing segment made the step look loaded with 0 s – the load fails instead
+                raise RuntimeError(f"cannot read G-code file {gcode_file[0]}: {e}") from e
         
         return command_lists, time_lists, combined_bounding_box, file_type, jcode_command_list
 
