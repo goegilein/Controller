@@ -10,6 +10,7 @@ Key points:
 - Talk with the user in German; code, UI texts, commits and docs in English.
 - The Snapmaker Artisan (Marlin over USB serial) is in production. Any change to what is sent to the machine
   is discussed with the user first and listed in REVISION_PLAN.md.
-- Work on branch `revision_2.0`; task IDs in commit messages; update the plan in the same commit; push after
-  every step; merge to `main` only via PR when the user says so.
+- Since 2.0 is merged (PR #14, 2026-12-06): small topics are committed directly on `main`; larger work on a
+  branch and merged via PR when the user says so. Task IDs in commit messages; update the plan in the same commit;
+  push after every step.
 - Small, minimal changes. Tests: `python -m pytest` (no hardware needed).
