@@ -456,6 +456,7 @@ class ProcessStep:
         self.command_lists = []  # list of lists of commands if multiple gcode files are referenced
         self.bounding_box = [[0,0],[0,0],[0,0],[0,0]]  #x min max, y min max, z min max
         self.rot_motor_id = None  # ID of the rotational motor if used
+        self.corr_rad_err = False  # P6.1 CorrRadErr: correct the rotary's remaining angle error with X
 
     def set_nc_file(self, file_path):
         """

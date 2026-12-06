@@ -374,6 +374,11 @@ class RotaryFacade(RotaryStages):
         mode = get("rotary_motors.control_mode", "position")  # C16: the default since the 2.0 hardware test (P5.1)
         self.control_mode = mode if mode in ("wheel", "position") else "position"
         self.record_loop = bool(get("rotary_motors.record_loop", False))
+        try:                                       # P6.1 CorrRadErr: +1 or -1
+            sign = float(get("rotary_motors.radial_correction_sign", 1))
+        except (TypeError, ValueError):
+            sign = 1
+        self.radial_correction_sign = -1 if sign < 0 else 1
 
     def _make_bus(self):
         if self.port == SIMULATOR_PORT:

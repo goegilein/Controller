@@ -85,7 +85,8 @@ class CoreProcessHandler(ProcessHandler):
         for step in self.process_step_list:
             x, y, z, r = (list(step.work_position) + [0.0])[:4]
             steps.append(JobStep(step.name or "step", step.nc_file, step_transform(x, y, z, rotation=self.effective_rotation(step)),
-                                 rot_motor_id=step.rot_motor_id, rot_base=float(r) if step.rot_motor_id is not None else 0.0))
+                                 rot_motor_id=step.rot_motor_id, rot_base=float(r) if step.rot_motor_id is not None else 0.0,
+                                 corr_rad_err=bool(getattr(step, "corr_rad_err", False)) and step.rot_motor_id is not None))
         return steps
 
     def start_process(self):

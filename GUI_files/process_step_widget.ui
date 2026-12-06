@@ -371,14 +371,31 @@
        <widget class="QComboBox" name="rot_mot_combobox"/>
       </item>
       <item row="0" column="2">
-       <widget class="QLabel" name="label_11">
-        <property name="text">
-         <string>Rot-Mot:</string>
-        </property>
-        <property name="alignment">
-         <set>Qt::AlignCenter</set>
-        </property>
-       </widget>
+       <layout class="QHBoxLayout" name="rot_mot_header_layout">
+        <item>
+         <widget class="QLabel" name="label_11">
+          <property name="text">
+           <string>Rot-Mot:</string>
+          </property>
+          <property name="alignment">
+           <set>Qt::AlignCenter</set>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QCheckBox" name="corr_rad_err_checkbox">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="toolTip">
+           <string>CorrRadErr: correct the rotary stage's remaining angle error with X (cylinder radius from &lt;job&gt;_info.json next to the .jcode). Needs a rotary motor and a .jcode file.</string>
+          </property>
+          <property name="text">
+           <string>CorrRadErr</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
      </layout>
     </widget>

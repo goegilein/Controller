@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased (on `main`)
+
+- **CorrRadErr** (process step checkbox, P6.1): corrects the rotary stage's remaining angle error on a cylinder with
+  an X shift of the segment, ΔX = r · Δφ. The radius per cluster comes from BildHatcher's `<job>_info.json` next to
+  the `.jcode`. Needs a rotary motor and a `.jcode`; the sign is the setting `rotary_motors.radial_correction_sign`.
+  The run log records target / actual angle and ΔX per segment. Not yet tested on the machine.
+- The process step file dialog shows `.jcode` files by default.
+- B32: the rotary stages can be reconnected after a fault.
+
 ## 2.0.0 – release candidate (2026-11-26, hardware test 2026-12-05)
 
 This is a full revision of Machine Control. Branch `revision_2.0`, details in [REVISION_PLAN.md](REVISION_PLAN.md).

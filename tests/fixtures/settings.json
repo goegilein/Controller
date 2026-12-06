@@ -70,7 +70,8 @@
     "gear_ratio": 3,
     "gear_ratios": {},
     "control_mode": "wheel",
-    "record_loop": false
+    "record_loop": false,
+    "radial_correction_sign": 1
   },
   "overview_camera": {
     "camera_index": -1,

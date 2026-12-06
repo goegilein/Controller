@@ -78,13 +78,18 @@ The checks are in REVISION_PLAN.md, P2.5.
 ; Created: 2026-11-24 10:00:00
 
 J0 X12.5 Y-3 Z0 R0
-J1 C:\jobs\motif_block-1_cluster-1.nc
+J1 motif_block-1_cluster-1.nc
 J0 X40 Y-3 Z0 R90
-J1 C:\jobs\motif_block-1_cluster-2.nc
+J1 motif_block-1_cluster-2.nc
 ```
 
-It writes absolute paths, all four `J0` words and one G-code file per hatch cluster, with the machine profile's
-header and footer inside each file.
+It writes all four `J0` words and one G-code file per hatch cluster, with the machine profile's header and footer
+inside each file. Older exports wrote absolute paths; since BildHatcher 2.x (2026-12) the export creates its own
+folder with the `.jcode`, the cluster files and `<stem>_info.json`, and the `J1` names are relative (same folder).
+
+The info file `<stem>_info.json` (BildHatcher, `format_version` 1) is not part of the J-code. The machine control
+reads only `process_blocks[].clusters[]` `file` / `cylinder_radius_mm` from it, for CorrRadErr
+(REVISION_PLAN.md P6.1, [machine_core/radial.py](../machine_core/radial.py)).
 
 ---
 

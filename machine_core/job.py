@@ -11,7 +11,11 @@ Per segment: wait until the previous one is done (M400), move Z-safe to the segm
 Pause (C4): stop streaming, wait until the queued moves are done, laser off (M5). Resume: restore the laser mode
 line and the last power words on the next G1. Stop / emergency stop come through the worker's stop path.
 At the end: laser off, back to the start position. The work position is never touched (fixes B18).
+
+CorrRadErr (P6.1, `JobStep.corr_rad_err`): after the rotary stage has settled, the remaining angle error times the
+segment's cylinder radius is taken out with a machine-frame X shift of the whole segment (machine_core/radial.py).
 """
+import math
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -74,15 +78,16 @@ class JobStep:
     transform: np.ndarray          # 4×4 raw -> machine (camera frame)
     rot_motor_id: int = None
     rot_base: float = 0.0          # angle of the step's work position; J0 R is added
+    corr_rad_err: bool = False     # P6.1: correct the rotary's remaining angle error with X (radius from the info file)
 
     def to_dict(self):
         return {"name": self.name, "path": self.path, "transform": [float(v) for v in self.transform.ravel()],
-                "rot_motor_id": self.rot_motor_id, "rot_base": self.rot_base}
+                "rot_motor_id": self.rot_motor_id, "rot_base": self.rot_base, "corr_rad_err": self.corr_rad_err}
 
     @classmethod
     def from_dict(cls, d):
         return cls(d["name"], d["path"], np.asarray(d["transform"], dtype=float).reshape(4, 4),
-                   d.get("rot_motor_id"), d.get("rot_base", 0.0))
+                   d.get("rot_motor_id"), d.get("rot_base", 0.0), bool(d.get("corr_rad_err", False)))
 
 
 class JobCancelled(Exception):
@@ -102,6 +107,8 @@ class JobRunner:
         self.loaded = []               # (step, [segments])
         self.headers = {}              # step name -> J-code v0.1 header (P3.2; empty for v0), for the run log
         self.events = []               # (time, "paused" / "resumed") for the run log (P3.4)
+        self.radii = {}                # id(step) -> cylinder radius per segment (CorrRadErr, P6.1)
+        self.corrections = []          # per corrected segment: angles and ΔX, for the run log
         self.mode_line = None          # last M3 / M4 line, restored on resume
         self.power_words = []          # last S / P words of a G1, restored on resume
         self.restore_power = False
@@ -140,17 +147,39 @@ class JobRunner:
             needs_rotary = step.rot_motor_id is not None or any(seg.ref[3] != 0 for seg in segments)
             if needs_rotary and (step.rot_motor_id is None or self.rotary is None):
                 problems.append(f"{step.name}: needs a rotary motor (J0 R != 0)")
+            if step.corr_rad_err:
+                problems += self._load_radii(step, segments)
             if w.laser_offset is not None:
                 problems += self._check_limits(step, segments)
             self.loaded.append((step, segments))
         self.remaining = sum(seg.duration for _, segs in self.loaded for seg in segs)
         return problems
 
+    def _load_radii(self, step, segments):
+        """CorrRadErr: the info file is read again here (it may have changed since the box was ticked)."""
+        from machine_core.radial import InfoError, segment_radii
+        if step.rot_motor_id is None or self.rotary is None:
+            return [f"{step.name}: CorrRadErr needs a rotary motor"]
+        try:
+            self.radii[id(step)] = segment_radii(step.path, [seg.source for seg in segments])
+        except InfoError as e:
+            return [f"{step.name}: CorrRadErr: {e}"]
+        return []
+
+    def _x_margin(self, step):
+        """Per segment: the largest ΔX CorrRadErr can add (r × the rotary's accept window + 1 tick of rounding)."""
+        radii = self.radii.get(id(step))
+        if radii is None:
+            return None
+        window = math.radians(self.rotary.accept_window_deg(step.rot_motor_id))
+        return [r * window for r in radii]
+
     def _check_limits(self, step, segments):
         """P2.5: every move (and segment origin) in machine coordinates inside the work area; power / feed in range.
         Straight moves between points inside the (convex) work area stay inside it."""
         cfg = self.w.config
         laser = translation(*self.w.laser_offset)
+        margins = self._x_margin(step)
         lows = np.full(3, np.inf)
         highs = np.full(3, -np.inf)
         problems = []
@@ -168,11 +197,13 @@ class JobRunner:
                 elif letter == "F" and (value <= 0 or (limit is not None and value > limit)):
                     problems.append(f"{step.name}: {where}: feed {word} not allowed")
 
-        for seg in segments:
+        for si, seg in enumerate(segments):
             matrix = laser @ step.transform @ translation(*seg.ref[:3])
             points = [np.zeros(3)] + [np.asarray(item.target, float) for item in seg.items if isinstance(item, Move)]
             machine = (matrix @ np.column_stack([np.array(points), np.ones(len(points))]).T).T[:, :3]
-            lows, highs = np.minimum(lows, machine.min(axis=0)), np.maximum(highs, machine.max(axis=0))
+            margin = np.array([margins[si], 0.0, 0.0]) if margins else np.zeros(3)
+            lows = np.minimum(lows, machine.min(axis=0) - margin)
+            highs = np.maximum(highs, machine.max(axis=0) + margin)
             for item in seg.items:
                 if isinstance(item, Move):
                     check_words(item.words, Path(seg.source).name)
@@ -203,6 +234,8 @@ class JobRunner:
                                                         wait_for_position=True, cancel=w._stop_requested.is_set)
                     if reached is False:
                         raise JobCancelled()
+                    if step.corr_rad_err:
+                        matrix = self._correct_radial(step, seg, gi, matrix)
                 self._stream(seg, matrix, si, gi)
         self._sync(0)
         for line in w.config.laser_off:
@@ -210,6 +243,23 @@ class JobRunner:
         self._move_to(np.array([*start, 1.0]))
         self._sync(0)
         w._update_position()
+
+    def _correct_radial(self, step, seg, gi, matrix):
+        """CorrRadErr (P6.1): shift the segment in machine X by s · r · Δφ; the head moves there before the first line."""
+        from machine_core.radial import correction_x
+        radius = self.radii[id(step)][gi - 1]
+        target = step.rot_base + seg.ref[3]
+        actual = self.rotary.precise_angle(step.rot_motor_id)
+        sign = getattr(self.rotary, "radial_correction_sign", 1)
+        dx = correction_x(radius, target, actual, sign)
+        self.corrections.append({"step": step.name, "segment": gi, "file": Path(seg.source).name,
+                                 "radius_mm": radius, "target_deg": round(target, 6), "actual_deg": round(actual, 6),
+                                 "delta_deg": round(actual - target, 6), "dx_mm": round(dx, 6)})
+        if abs(dx) < 1e-6:
+            return matrix
+        matrix = translation(dx, 0.0, 0.0) @ matrix
+        self._move_to(matrix @ np.array([0.0, 0.0, 0.0, 1.0]))
+        return matrix
 
     def _stream(self, seg, matrix, si, gi):
         w = self.w

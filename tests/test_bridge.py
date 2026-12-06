@@ -204,8 +204,8 @@ def test_rotary_reconnect_after_a_fault(qapp):
     rot.connect()
     first = rot.bus
     first.raise_on_read = True                                              # the control loop faults
-    pump(lambda: rot.fault, what="fault")
-    assert not rot.is_connection_active() and "rotary stages stopped" in logs[-1]
+    pump(lambda: rot.fault and any("rotary stages stopped" in t for t in logs), what="fault")  # set, then logged
+    assert not rot.is_connection_active() and any("rotary stages stopped" in t for t in logs)
     rot.connect()                                                           # what the "connect" button does
     assert rot.is_connection_active() and rot.bus is not first and first.closed
     assert seen == [True, False, True]

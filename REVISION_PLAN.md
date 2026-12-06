@@ -25,6 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open |
 
 ---
 
@@ -415,6 +416,32 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   to import from a 1.x folder (`--migrate-from`); the build script no longer crashes on its ✓ marks in a cp1252
   console. Open: P5.1, then the PR.
 
+### Phase 6 – After 2.0 (on `main`)
+
+- [~] P6.1 **CorrRadErr** (agreed with the user 2026-12-06): the rotary stage always keeps a small angle error (C16:
+  up to `accept` = 4 ticks, plus < 1 tick from rounding the target to ticks). On a cylinder this moves the surface
+  across the cylinder axis by r·Δφ. The cylinder axis is always along machine Y, so only that remaining error is
+  taken out, with X. **Changes what is sent to the Artisan** (only for steps with the box ticked): after the stage
+  has settled, every point of the segment is shifted by ΔX = s · r · Δφ(rad), with Δφ = actual angle (servo ticks
+  via the gear ratio) − target angle (`rot_base + J0 R`, float); when ΔX ≠ 0 the head first moves (G0) to the
+  shifted segment origin. No Z correction. Nothing changes without the box.
+  - UI: checkbox "CorrRadErr" in the process step, enabled only with a rotary motor and a `.jcode` file. Ticking it
+    reads `<jcode stem>_info.json` next to the `.jcode` (BildHatcher 2.x export folder, relative names):
+    `process_blocks[].clusters[]` `file` → `cylinder_radius_mm`, matched by the J1 base name, case ignored. Missing
+    or invalid file, a J1 without a radius, or the same file twice with different radii → message, box stays off.
+    Unticked when the motor is set to None or another file is loaded. The flag goes with the step into the job.
+  - Preflight: the info file is read again; a missing radius refuses the job. The work-area check widens X per
+    segment by r × (4 + 1) ticks.
+  - Setting `rotary_motors.radial_correction_sign` (default +1: user, a higher angle moves the surface toward +X).
+  - Run log: `corr_rad_err` per step, `radial_corrections` per segment (file, radius, target, actual, Δφ, ΔX).
+  - Code: [machine_core/radial.py](machine_core/radial.py), `JobRunner._correct_radial`, tests
+    [tests/test_corr_rad_err.py](tests/test_corr_rad_err.py) (servo stopping short in the simulator → X shifted by
+    r·Δφ, sign, missing info / radius, work-area margin, UI).
+  - **Hardware test (open):** a cylinder job (e.g. `EigeneFlasche/Final_for_78mmDia_NEUER-SLICER`) burned once
+    without and once with CorrRadErr, same position. Check: the run log shows Δφ of a few ticks and ΔX = r·Δφ;
+    with the correction the segment seams line up better. If they get worse (error doubled), the sign is wrong →
+    set `radial_correction_sign` to -1. Done when the user confirms.
+
 ---
 
 ## 6. Open questions / to decide with the user
@@ -499,3 +526,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-05 | P5.1 done (B30 checked on the hardware); P5.2: PR `revision_2.0` → `main` opened | see git log |
 | 2026-12-06 | PR #14 merged into `main` (user). B32: rotary reconnect after a fault | see git log |
 | 2026-12-06 | Process step file dialog shows `.jcode` by default (`.nc` via "All Files"); branch `revision_2.0` deleted, small topics on `main` | see git log |
+| 2026-12-06 | P6.1 CorrRadErr implemented (simulator); hardware test open. B32 test waits for the fault log line (was flaky) | see git log |

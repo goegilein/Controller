@@ -7,7 +7,7 @@ crash of the app still leaves the start behind. Refused jobs are logged too (res
 Contents: start / end time, result (done / stopped / emergency stop / error / refused) and message, app version,
 machine id, toolhead and laser offset, rotary control mode, pauses, and per process step the job file with its
 SHA-256, the 4×4 transform, the rotary motor and base angle, the J-code v0.1 header and every segment (file, SHA-256,
-J0 reference). Writing the log never stops or fails a job: a write error is only logged as a warning.
+J0 reference), and with CorrRadErr (P6.1) per corrected segment the target and actual angle, Δφ and ΔX. Writing the log never stops or fails a job: a write error is only logged as a warning.
 """
 import json
 import os
@@ -68,6 +68,7 @@ class RunLog:
                 "transform": [[round(float(v), 6) for v in row] for row in step.transform],
                 "rot_motor_id": step.rot_motor_id,
                 "rot_base": step.rot_base,
+                "corr_rad_err": step.corr_rad_err,
                 "header": runner.headers.get(step.name, {}),
                 "segments": [{"file": seg.source, "sha256": _sha(seg.source), "ref": list(seg.ref)}
                              for seg in loaded.get(step.name, [])],
@@ -79,6 +80,7 @@ class RunLog:
         ended = _now()
         self.data.update(ended=ended.isoformat(timespec="seconds"), result=result, message=message,
                          duration_s=round((ended - self.started).total_seconds(), 1),
+                         radial_corrections=list(getattr(self.runner, "corrections", [])),
                          events=[{"time": t.isoformat(timespec="seconds"), "event": e}
                                  for t, e in getattr(self.runner, "events", [])])
         self._write()

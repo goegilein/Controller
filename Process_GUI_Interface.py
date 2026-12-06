@@ -1,5 +1,5 @@
 from PyQt6 import uic
-from PyQt6.QtWidgets import QListWidgetItem, QFileDialog
+from PyQt6.QtWidgets import QListWidgetItem, QFileDialog, QMessageBox
 from BaseClasses import BaseClass, TextLogger, SignalEmitter
 from PyQt6.QtGui import QIcon#
 from PathManager import get_gui_file_path
@@ -95,6 +95,8 @@ class ProcessInterface(BaseClass):
         #rotation motor
         self.set_available_rot_motors([widget])
         widget.rot_mot_combobox.currentTextChanged.connect(lambda _, s=step, w=widget: self.set_rot_motor_id(s,w))
+        widget.corr_rad_err_checkbox.toggled.connect(lambda checked, s=step, w=widget: self.set_corr_rad_err(s, w, checked))
+        self.update_corr_rad_err(step, widget)
 
 
         #position tracking Axis
@@ -244,6 +246,7 @@ class ProcessInterface(BaseClass):
         
         if file_path is not None:
             self.process_handler.recalc_process_params()
+        self.update_corr_rad_err(process_step, widget, uncheck=True)  # a new file needs a new check (P6.1)
 
         self.update_bounding_box_ui(reset_list=False)  #update bounding box list without resetting the selected item
     
@@ -285,6 +288,42 @@ class ProcessInterface(BaseClass):
             widget.wp_r_spinbox.setEnabled(False)
             widget.wp_r_spinbox.setValue(0)
             process_step.work_position[3]=0  #reset rot pos in wp
+        self.update_corr_rad_err(process_step, widget)
+
+    # ------------------------------------------------------------------ CorrRadErr (P6.1)
+    @staticmethod
+    def corr_rad_err_possible(process_step):
+        """CorrRadErr needs a rotary motor and a .jcode file (its <stem>_info.json holds the radii)."""
+        return process_step.rot_motor_id is not None and str(process_step.nc_file or "").lower().endswith(".jcode")
+
+    def update_corr_rad_err(self, process_step, widget, uncheck=False):
+        """Enable the box only when possible; untick it when it is not (or `uncheck`, e.g. after a file change)."""
+        box = widget.corr_rad_err_checkbox
+        possible = self.corr_rad_err_possible(process_step)
+        if (uncheck or not possible) and (box.isChecked() or process_step.corr_rad_err):
+            box.blockSignals(True)
+            box.setChecked(False)
+            box.blockSignals(False)
+            process_step.corr_rad_err = False
+            self.process_handler.last_log = f"{process_step.name}: CorrRadErr off"
+        box.setEnabled(possible)
+
+    def set_corr_rad_err(self, process_step, widget, checked):
+        if checked:
+            from machine_core.radial import check_job
+            problem = check_job(process_step.nc_file) if self.corr_rad_err_possible(process_step) \
+                else "CorrRadErr needs a rotary motor and a .jcode file."
+            if problem:
+                box = widget.corr_rad_err_checkbox
+                box.blockSignals(True)
+                box.setChecked(False)
+                box.blockSignals(False)
+                process_step.corr_rad_err = False
+                self.process_handler.last_log = f"Error: {process_step.name}: CorrRadErr not switched on: {problem}"
+                QMessageBox.warning(widget, "CorrRadErr", f"CorrRadErr cannot be switched on:\n{problem}")
+                return
+        process_step.corr_rad_err = bool(checked)
+        self.process_handler.last_log = f"{process_step.name}: CorrRadErr {'on' if checked else 'off'}"
 
     
     def set_available_rot_motors(self, widgets_list=None):

@@ -501,6 +501,7 @@ class RotaryStages:
         self.control_mode = control_mode   # C16: "wheel" = v1.0 PID on the PC, "position" = the servo's own loop
         self.recorder = recorder           # (time, id, target ticks, actual ticks, command) per cycle, or None
         self.boot_wait = boot_wait         # s: connect waits this long for a first servo answer (B30)
+        self.radial_correction_sign = 1    # P6.1 CorrRadErr: +1 = a higher angle moves the surface toward +X
         self.bus = None
         self.motors = []
         self.fault = None
@@ -705,6 +706,21 @@ class RotaryStages:
 
     def get_current_angle(self, sid):
         return [mo.get_current_angle() for mo in self._motors(sid)] or None
+
+    def precise_angle(self, sid):
+        """Stage angle (deg) of motor `sid` from its ticks, not rounded (get_current_angle rounds to 0.01°)."""
+        with self.lock:
+            motors = self._motors(sid)
+            if len(motors) != 1:
+                raise StageError(f"no rotary motor {sid}")
+            mo = motors[0]
+            return mo.total_ticks / TICKS_PER_REV * 360.0 / mo.gear_ratio
+
+    def accept_window_deg(self, sid):
+        """Largest angle error (deg) a settled stage may keep: the accept window of the position mode (the wheel mode
+        stops closer) plus one tick for the rounding of the target to ticks."""
+        gear = self.gear_ratios.get(sid, self.gear_ratio)
+        return (ServoPositionMotor.accept + 1) / TICKS_PER_REV * 360.0 / gear
 
     def _check(self):
         if self.fault:
