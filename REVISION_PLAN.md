@@ -498,3 +498,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-05 | P5.1: B30 rotary board connect (no ESP32 reset on open, wait for the board, close on failure), B31 stored position rows on Full HD | see git log |
 | 2026-12-05 | P5.1 done (B30 checked on the hardware); P5.2: PR `revision_2.0` → `main` opened | see git log |
 | 2026-12-06 | PR #14 merged into `main` (user). B32: rotary reconnect after a fault | see git log |
+| 2026-12-06 | Process step file dialog shows `.jcode` by default (`.nc` via "All Files"); branch `revision_2.0` deleted, small topics on `main` | see git log |

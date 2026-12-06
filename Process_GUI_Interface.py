@@ -230,7 +230,7 @@ class ProcessInterface(BaseClass):
             parent=widget,
             caption="Select a file for this step",
             directory="",
-            filter="NC Files (*.nc *.jcode);;All Files (*)"
+            filter="J-code Files (*.jcode);;All Files (*)"   # .jcode by default; .nc via "All Files"
         )
             if file_path is None:
                 return
