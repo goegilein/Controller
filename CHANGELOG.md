@@ -9,6 +9,9 @@
 - The process step file dialog shows `.jcode` files by default.
 - **Work area per toolhead** (P6.2): the machine profile can give a head its own limits
   (`toolheads.<head>.work_area`). The 1064 nm head may go down to Z 30; the 455 nm head keeps Z 62.
+- **Quick rotary positioning** (P6.3): setting `rotary_motors.precise_positioning` (default `true`). With `false`
+  the stage accepts the servo's first stop within 4 ticks instead of correcting to the tick: shorter pauses between
+  clusters; CorrRadErr can take out the rest.
 - B32: the rotary stages can be reconnected after a fault.
 - B33: a process step loads J-codes with relative `J1` names (BildHatcher 2.x export folder); a missing segment
   file is an error instead of a step with 0 s.

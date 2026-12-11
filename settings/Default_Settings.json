@@ -71,7 +71,8 @@
     "gear_ratios": {},
     "control_mode": "position",
     "record_loop": false,
-    "radial_correction_sign": 1
+    "radial_correction_sign": 1,
+    "precise_positioning": true
   },
   "overview_camera": {
     "camera_index": -1,

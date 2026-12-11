@@ -379,6 +379,7 @@ class RotaryFacade(RotaryStages):
         except (TypeError, ValueError):
             sign = 1
         self.radial_correction_sign = -1 if sign < 0 else 1
+        self.precise_positioning = get("rotary_motors.precise_positioning", True) is not False  # P6.3
 
     def _make_bus(self):
         if self.port == SIMULATOR_PORT:

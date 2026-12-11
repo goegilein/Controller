@@ -58,6 +58,7 @@ class RunLog:
             "toolhead": worker.toolhead,
             "laser_offset": None if worker.laser_offset is None else [float(v) for v in worker.laser_offset],
             "rotary_control_mode": getattr(runner.rotary, "control_mode", None),
+            "rotary_precise_positioning": getattr(runner.rotary, "precise_positioning", None),
             "estimated_s": round(runner.remaining, 1),
             "problems": list(problems),
             "events": [],

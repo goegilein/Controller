@@ -25,7 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
-| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning |
 
 ---
 
@@ -451,6 +451,13 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   the built-in defaults updated; the user's copy `Documents\MachineControl\profiles\snapmaker_artisan.json` was
   changed too (only this field and the note; backup `snapmaker_artisan.before_P6.2.json` next to it). Continuous
   jogging is still not limited by the work area (as before). Tests: `tests/test_profile.py`.
+- [~] P6.3 **Quick rotary positioning** (user 2026-12-11): setting `rotary_motors.precise_positioning` (default
+  `true` = as before: the PC corrects the servo to the tick, up to 3 corrections of 0.2 s each). `false`: the servo
+  gets the goal once and its first stop within `accept` (4 ticks) counts as reached; a stop further away is
+  corrected as before, so the error bound (and the CorrRadErr margin) stays the same. Position mode only. Aim:
+  much shorter laser-off times between clusters on the rotary (seam cause "pause", see the flat cluster test of
+  2026-12-11); the remaining error can be taken out with CorrRadErr. **Changes only the servo commands**, nothing
+  sent to the Artisan; the run log records the setting. Tests: `tests/test_core_stages.py`. Hardware test open.
 
 ---
 
@@ -539,3 +546,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-06 | P6.1 CorrRadErr implemented (simulator); hardware test open. B32 test waits for the fault log line (was flaky) | see git log |
 | 2026-12-06 | B33: process step loads J-codes with relative `J1` names | see git log |
 | 2026-12-11 | P6.2: work area per toolhead, 1064 nm head Z min 30 | see git log |
+| 2026-12-11 | P6.3: setting `rotary_motors.precise_positioning` (quick rotary positioning) | see git log |

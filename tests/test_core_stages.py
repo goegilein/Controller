@@ -290,6 +290,54 @@ def test_position_mode_without_correction_success_still_reaches_within_accept():
     s.disconnect()
 
 
+def _goals(bus, sid=1):
+    return [w for _, i, w in bus.writes if i == sid and isinstance(w, tuple)]
+
+
+@pytest.mark.parametrize("deadband", [2, 4])
+def test_quick_positioning_takes_the_first_stop_without_corrections(deadband):
+    """P6.3 precise_positioning off: one goal, the first stop within `accept` counts, no log line per move."""
+    bus = SimStageBus((1,), cycle_dt=0.02)
+    bus.servo_deadband = deadband
+    s = RotaryStages(lambda: bus, control_mode="position")
+    s.precise_positioning = False
+    s.connect()
+    s.motors[0].speed_limit = 3000
+    logs = []
+    s.on_log = lambda text, level="info": logs.append(text)
+    before = len(_goals(bus))
+    assert s.move_to_angle(1, 10, wait_for_position=True, timeout=30) is True
+    assert abs(bus.motors[1]["pos"] - s.motors[0].ticks(10)) == deadband
+    assert len(_goals(bus)) - before == 1 and not logs
+    s.disconnect()
+
+
+def test_quick_positioning_still_corrects_a_stop_outside_accept():
+    """P6.3: further than `accept` away the corrections run as in the precise mode (the error bound stays)."""
+    bus = SimStageBus((1,), cycle_dt=0.02)
+    bus.servo_deadband = 3
+    s = RotaryStages(lambda: bus, control_mode="position")
+    s.precise_positioning = False
+    s.connect()
+    s.motors[0].speed_limit = 3000
+    s.motors[0].accept = 2
+    assert s.move_to_angle(1, 10, wait_for_position=True, timeout=30) is True
+    assert abs(bus.motors[1]["pos"] - s.motors[0].ticks(10)) <= 2
+    s.disconnect()
+
+
+def test_precise_positioning_setting():
+    from machine_bridge import RotaryFacade
+    values = {}
+    facade = RotaryFacade()
+    facade.s = type("S", (), {"get": lambda self, key, default=None: values.get(key, default)})()
+    facade.load_settings()
+    assert facade.precise_positioning is True                                # default: correct to the tick
+    values["rotary_motors.precise_positioning"] = False
+    facade.load_settings()
+    assert facade.precise_positioning is False
+
+
 # --------------------------------------------------------------------------- B30: connect to the ESP32 board
 
 class BootingBus(SimStageBus):

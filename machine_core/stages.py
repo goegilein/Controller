@@ -387,7 +387,10 @@ class ServoPositionMotor(StageMotor):
     `base_aim + 1`, ... ticks past the target in the direction it still has to go (`max_corrections` times). The aim
     is always taken from the target, never added up (run 2: adding up the errors swung past the target).
     Reached = within `tolerance` and still for `position_stable_threshold` cycles; after the corrections within
-    `accept` ticks also counts (logged), anything further away never counts (the wait times out)."""
+    `accept` ticks also counts (logged), anything further away never counts (the wait times out).
+    P6.3 `precise = False` (setting rotary_motors.precise_positioning): the first stop within `accept` ticks counts at
+    once, without corrections (much shorter rotary moves; CorrRadErr can take out the rest). Further away the
+    corrections run as usual, so the error stays within `accept` in both modes."""
 
     tolerance = 1
     accept = 4                         # ticks, measured accuracy without correction
@@ -403,6 +406,7 @@ class ServoPositionMotor(StageMotor):
         self.still_cycles = 0
         self._prev_ticks = self.total_ticks
         self.accuracy_note = None
+        self.precise = True            # P6.3: False = accept the first stop within `accept`
 
     def update_from_raw(self, new_raw_pos):
         if abs(new_raw_pos - self.last_raw_pos) > TICKS_PER_REV // 2:
@@ -453,7 +457,9 @@ class ServoPositionMotor(StageMotor):
         if self.position_stable_counter >= self.position_stable_threshold:
             self.position_reached = True
         elif self.still_cycles >= self.settle_cycles:
-            if self.corrections < self.max_corrections:
+            if not self.precise and abs(error) <= self.accept:
+                self.position_reached = True
+            elif self.corrections < self.max_corrections:
                 self.corrections += 1
                 self.still_cycles = 0
                 self.goal_ticks = self.target_ticks + (1 if error > 0 else -1) * (self.base_aim + self.corrections - 1)
@@ -465,6 +471,7 @@ class ServoPositionMotor(StageMotor):
 
     def goal_sent(self):
         self.sent_goal = self.goal_ticks
+        self.still_cycles = 0          # "stopped" counts from the new goal on, not before the servo starts
 
 
 class LoopRecorder:
@@ -502,6 +509,7 @@ class RotaryStages:
         self.recorder = recorder           # (time, id, target ticks, actual ticks, command) per cycle, or None
         self.boot_wait = boot_wait         # s: connect waits this long for a first servo answer (B30)
         self.radial_correction_sign = 1    # P6.1 CorrRadErr: +1 = a higher angle moves the surface toward +X
+        self.precise_positioning = True    # P6.3: position mode corrects to the tick; False = first stop (≤ accept)
         self.bus = None
         self.motors = []
         self.fault = None
@@ -678,6 +686,7 @@ class RotaryStages:
             if not motors:
                 raise StageError(f"no rotary motor {sid}")
             for motor in motors:
+                motor.precise = self.precise_positioning
                 motor.set_target_angle(angle)
         if not wait_for_position:
             return True
