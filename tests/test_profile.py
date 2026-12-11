@@ -1,5 +1,6 @@
 """P3.3: machine profile – the controller's machine values from a profile file, BildHatcher's layout readable."""
 import json
+import re
 from dataclasses import fields
 from pathlib import Path
 
@@ -107,3 +108,47 @@ def test_find_profile_copies_once(tmp_path):
     path, created = find_profile("snapmaker_artisan", tmp_path, BUNDLED)
     assert created and path.parent == tmp_path
     assert find_profile("snapmaker_artisan", tmp_path, BUNDLED) == (path, False)
+
+
+# --------------------------------------------------------------------------- work area per head (P6.2)
+
+def test_a_head_work_area_replaces_only_the_axes_it_names(tmp_path):
+    config = apply(load_profile(BUNDLED / "snapmaker_artisan.json"), ArtisanConfig())
+    assert config.toolhead_work_areas == {"laser1064": ((0, 407), (0, 407), (30, 420))}   # 1064 nm: Z min 30
+    heads = machine()["toolheads"]
+    heads["laser455"]["work_area"] = {"x": [10, 300]}
+    config = apply(load_profile(write(tmp_path, {"machine": machine(toolheads=heads)})), ArtisanConfig())
+    assert config.toolhead_work_areas["laser455"] == ((10, 300), (0, 407), (62, 420))
+
+
+@pytest.mark.parametrize("area, message", [
+    ({}, "needs some of x, y, z"),
+    ({"z": [30]}, "z must be [min, max]"),
+    ({"z": [420, 30]}, "min must be below max"),
+    ({"w": [0, 1]}, "needs some of x, y, z"),
+])
+def test_bad_head_work_area_is_refused(tmp_path, area, message):
+    heads = machine()["toolheads"]
+    heads["laser1064"]["work_area"] = area
+    with pytest.raises(ProfileError, match=re.escape(message)):
+        load_profile(write(tmp_path, {"machine": machine(toolheads=heads)}))
+
+
+@pytest.mark.parametrize("head, allowed", [("laser1064", True), ("laser455", False)])
+def test_moves_and_jobs_use_the_detected_heads_work_area(tmp_path, head, allowed):
+    """Z 40 is inside the 1064 nm head's work area (Z from 30), outside the machine's (Z from 62, 455 nm head)."""
+    from machine_core import messages as m
+    from machine_core.job import JobStep, step_transform
+    from test_core_job import start_job
+    from test_core_worker import Rig
+    rig = Rig(toolhead=head, realtime=False)
+    rig.connect()
+    rig.submit_and_wait(m.MoveTo(100, 100, 40))
+    assert any(line.startswith("G0 Z40") for line in rig.sent()) == allowed
+    assert any("outside the work area Z 62..420" in e.text for e in rig.of(m.LogLine)) != allowed
+    seg = tmp_path / "seg.nc"
+    seg.write_text("G90\nG0 X0 Y0 Z0\nG1 X5 P10 S10 F600\n", encoding="utf-8")
+    before = len(rig.sim.trace)
+    start_job(rig, [JobStep("s", str(seg), step_transform(100, 200, 35))])
+    assert any(line.startswith("G1") for _, line in rig.sim.trace[before:]) == allowed
+    rig.close()

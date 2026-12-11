@@ -46,6 +46,23 @@ def _lines(value, where, allow_empty=False):
     return tuple(v.split(";", 1)[0].strip() for v in value)
 
 
+def _work_area(area, base, where):
+    """((min, max) per X, Y, Z) from {"x": [min, max], ...}; an axis missing in `area` is taken from `base`."""
+    ranges = []
+    for i, axis in enumerate("xyz"):
+        if axis not in area:
+            ranges.append(base[i])
+            continue
+        r = area[axis]
+        if not isinstance(r, list) or len(r) != 2:
+            raise ProfileError(f"{where}.{axis} must be [min, max]")
+        low, high = (_number(v, f"{where}.{axis}") for v in r)
+        if low >= high:
+            raise ProfileError(f"{where}.{axis}: min must be below max")
+        ranges.append((low, high))
+    return tuple(ranges)
+
+
 def _check(machine, where):
     """The `machine` section, checked; returns the values in the form ArtisanConfig uses."""
     if not isinstance(machine, dict):
@@ -57,16 +74,7 @@ def _check(machine, where):
     area = machine.get("work_area")
     if not isinstance(area, dict) or set(area) != {"x", "y", "z"}:
         raise ProfileError(f"{where}: machine.work_area needs x, y and z as [min, max] in mm")
-    ranges = []
-    for axis in "xyz":
-        r = area[axis]
-        if not isinstance(r, list) or len(r) != 2:
-            raise ProfileError(f"{where}: machine.work_area.{axis} must be [min, max]")
-        low, high = (_number(v, f"{where}: machine.work_area.{axis}") for v in r)
-        if low >= high:
-            raise ProfileError(f"{where}: machine.work_area.{axis}: min must be below max")
-        ranges.append((low, high))
-    out["work_area"] = tuple(ranges)
+    out["work_area"] = _work_area(area, (None, None, None), f"{where}: machine.work_area")
     limits = machine.get("limits", {})
     if not isinstance(limits, dict):
         raise ProfileError(f"{where}: machine.limits must be an object")
@@ -81,7 +89,7 @@ def _check(machine, where):
     heads = machine.get("toolheads")
     if not isinstance(heads, dict) or not heads:
         raise ProfileError(f"{where}: machine.toolheads missing")
-    offsets, detect = {}, {}
+    offsets, detect, areas = {}, {}, {}
     for head, spec in heads.items():
         w = f"{where}: machine.toolheads.{head}"
         if not isinstance(spec, dict):
@@ -90,6 +98,11 @@ def _check(machine, where):
         if not isinstance(offset, list) or len(offset) != 3:
             raise ProfileError(f"{w}.laser_offset must be [x, y, z] in mm")
         offsets[head] = tuple(_number(v, f"{w}.laser_offset") for v in offset)
+        if "work_area" in spec:   # P6.2: per head; only the axes given replace the machine's work area
+            head_area = spec["work_area"]
+            if not isinstance(head_area, dict) or not head_area or not set(head_area) <= {"x", "y", "z"}:
+                raise ProfileError(f"{w}.work_area needs some of x, y, z as [min, max] in mm")
+            areas[head] = _work_area(head_area, out["work_area"], f"{w}.work_area")
         lines = spec.get("m1006_lines")
         if lines is not None:
             n = int(_number(lines, f"{w}.m1006_lines", low=1))
@@ -97,6 +110,7 @@ def _check(machine, where):
                 raise ProfileError(f"{w}.m1006_lines {n} is also used by {detect[n]}")
             detect[n] = head
     out["laser_offsets"], out["toolhead_line_count"] = offsets, detect
+    out["toolhead_work_areas"] = areas
     # safety rule: the controller must always be able to switch the laser off
     out["laser_off"] = _lines(machine.get("laser_off"), f"{where}: machine.laser_off")
     outputs = machine.get("outputs", {})

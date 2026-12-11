@@ -45,6 +45,7 @@ shared package moves BildHatcher's fields into `gcode` (decision 2026-11-24 (5):
 | `limits.max_feed` | no | mm/min, `null` = not checked | preflight |
 | `limits.default_speed`, `limits.max_z_speed` | no | mm/s for travel moves and Z | moves |
 | `toolheads.<head>.laser_offset` | yes | `[x, y, z]` mm from the camera crosshair to the laser spot | every job, bounding box |
+| `toolheads.<head>.work_area` | no | some of `x`, `y`, `z` as `[min, max]`; replaces only these axes of `work_area` while this head is detected (P6.2; Artisan: 1064 nm head `{"z": [30, 420]}`) | preflight and manual moves |
 | `toolheads.<head>.m1006_lines` | no | number of lines of the `M1006` answer that identifies this head (C7) | head detection |
 | `toolheads.<head>.name` | no | shown text | information |
 | `laser_off` | yes, not empty | lines that switch the laser off | every stop, error, pause and job end (safety rule) |

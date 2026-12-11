@@ -7,6 +7,8 @@
   the `.jcode`. Needs a rotary motor and a `.jcode`; the sign is the setting `rotary_motors.radial_correction_sign`.
   The run log records target / actual angle and ΔX per segment. Not yet tested on the machine.
 - The process step file dialog shows `.jcode` files by default.
+- **Work area per toolhead** (P6.2): the machine profile can give a head its own limits
+  (`toolheads.<head>.work_area`). The 1064 nm head may go down to Z 30; the 455 nm head keeps Z 62.
 - B32: the rotary stages can be reconnected after a fault.
 - B33: a process step loads J-codes with relative `J1` names (BildHatcher 2.x export folder); a missing segment
   file is an error instead of a step with 0 s.

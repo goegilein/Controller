@@ -48,10 +48,12 @@ def simulator_work_area(request, monkeypatch):
         init(self, *args, **kwargs)
         if "work_area" not in kwargs:
             self.work_area = SIM_WORK_AREA
+            self.toolhead_work_areas = {}
 
     def sim_apply(loaded, config):
         apply(loaded, config)
         config.work_area = SIM_WORK_AREA
+        config.toolhead_work_areas = {}
         return config
 
     monkeypatch.setattr(machine_worker.ArtisanConfig, "__init__", sim_init)

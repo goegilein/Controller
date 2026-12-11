@@ -211,7 +211,7 @@ class JobRunner:
                     check_words(item.text.split()[1:], Path(seg.source).name)
         if np.isfinite(lows).all():
             for i, axis in enumerate("XYZ"):
-                low, high = cfg.work_area[i]
+                low, high = self.w.work_area[i]
                 if lows[i] < low - 1e-6 or highs[i] > high + 1e-6:
                     problems.append(f"{step.name}: {axis} {fmt(lows[i])}..{fmt(highs[i])} outside the work area "
                                     f"{fmt(low)}..{fmt(high)} (laser coordinates)")

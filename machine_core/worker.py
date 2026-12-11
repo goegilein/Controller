@@ -50,8 +50,10 @@ class ArtisanConfig:
         "air_assist": ("M8", "M9"),
     })
     # preflight limits (P2.5); machine coordinates after homing. Travel measured 2026-11-29 by driving the axes
-    # (home at X 1 / Y 406 / Z 419); Z min 62 with the 455 nm head, used for both heads until the 1064 nm one is measured
+    # (home at X 1 / Y 406 / Z 419); Z min 62 with the 455 nm head (the 1064 nm head: toolhead_work_areas)
     work_area: tuple = ((0.0, 407.0), (0.0, 407.0), (62.0, 420.0))  # (min, max) per X, Y, Z in mm
+    # P6.2: per head, replaces work_area while that head is detected (1064 nm head measured 2026-12-11: Z min 30)
+    toolhead_work_areas: dict = field(default_factory=lambda: {"laser1064": ((0.0, 407.0), (0.0, 407.0), (30.0, 420.0))})
     max_power_s: float = 255.0           # S word
     max_power_p: float = 100.0           # P word, percent
     max_feed: float = None               # mm/min; None = not checked (Artisan limit unknown)
@@ -410,9 +412,14 @@ class MachineWorker:
             self.state.to(S.DISCONNECTED, reason)
 
     # ------------------------------------------------------------------ helpers
+    @property
+    def work_area(self):
+        """The work area of the detected head (P6.2), else the machine's."""
+        return self.config.toolhead_work_areas.get(self.toolhead, self.config.work_area)
+
     def outside_work_area(self, point):
-        """None if the machine point lies inside the configured work area, else a description."""
-        for axis, value, (low, high) in zip("XYZ", point, self.config.work_area):
+        """None if the machine point lies inside the work area (of the detected head), else a description."""
+        for axis, value, (low, high) in zip("XYZ", point, self.work_area):
             if not low - 1e-6 <= value <= high + 1e-6:
                 return f"{axis}{_fmt(value)} outside the work area {axis} {_fmt(low)}..{_fmt(high)}"
         return None
