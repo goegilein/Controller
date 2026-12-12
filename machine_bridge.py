@@ -380,6 +380,12 @@ class RotaryFacade(RotaryStages):
             sign = 1
         self.radial_correction_sign = -1 if sign < 0 else 1
         self.precise_positioning = get("rotary_motors.precise_positioning", True) is not False  # P6.3
+        self.same_direction_approach = get("rotary_motors.same_direction_approach", False) is True  # P6.5
+        try:
+            overshoot = float(get("rotary_motors.approach_overshoot_deg", 1.0))
+        except (TypeError, ValueError):
+            overshoot = 1.0
+        self.approach_overshoot_deg = overshoot if 0 < overshoot <= 30 else 1.0
 
     def _make_bus(self):
         if self.port == SIMULATOR_PORT:

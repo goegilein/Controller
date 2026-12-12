@@ -291,7 +291,7 @@ def test_position_mode_without_correction_success_still_reaches_within_accept():
 
 
 def _goals(bus, sid=1):
-    return [w for _, i, w in bus.writes if i == sid and isinstance(w, tuple)]
+    return [w[1] for _, i, w in bus.writes if i == sid and isinstance(w, tuple)]
 
 
 @pytest.mark.parametrize("deadband", [2, 4])
@@ -326,6 +326,44 @@ def test_quick_positioning_still_corrects_a_stop_outside_accept():
     s.disconnect()
 
 
+def approach_stages():
+    bus = SimStageBus((1,), cycle_dt=0.02)
+    s = RotaryStages(lambda: bus, control_mode="position")
+    s.same_direction_approach = True
+    s.connect()
+    s.motors[0].speed_limit = 3000
+    return s, bus
+
+
+def test_same_direction_approach_always_arrives_with_a_rising_angle():
+    """P6.5: the belt's backlash is taken up the same way for every waited move."""
+    s, bus = approach_stages()
+    mo = s.motors[0]
+    assert s.move_to_angle(1, 30, wait_for_position=True, timeout=30)       # 30° up: no extra move
+    assert _goals(bus)[1:] == [mo.ticks(30)]
+    for target, before in ((20, -1.0), (20.5, -1.0), (20.5, None), (40, None)):
+        n = len(_goals(bus))
+        assert s.move_to_angle(1, target, wait_for_position=True, timeout=30)
+        goals = _goals(bus)[n:]
+        if before is None:                                                  # same angle again / far enough up
+            assert goals in ([], [mo.ticks(target)])
+        else:                                                               # down, or less than 1° up
+            assert goals == [mo.ticks(target + before), mo.ticks(target)]
+        assert bus.motors[1]["pos"] == mo.ticks(target)
+    s.disconnect()
+
+
+def test_same_direction_approach_only_for_waited_moves_and_off_by_default():
+    s, bus = approach_stages()
+    s.move_to_angle(1, 30, wait_for_position=True, timeout=30)
+    n = len(_goals(bus))
+    s.move_to_angle(1, 10)                                                  # manual move: not waited, direct
+    time.sleep(0.05)
+    assert _goals(bus)[n:] == [s.motors[0].ticks(10)]
+    s.disconnect()
+    assert RotaryStages(lambda: bus).same_direction_approach is False
+
+
 def test_precise_positioning_setting():
     from machine_bridge import RotaryFacade
     values = {}
@@ -333,9 +371,12 @@ def test_precise_positioning_setting():
     facade.s = type("S", (), {"get": lambda self, key, default=None: values.get(key, default)})()
     facade.load_settings()
     assert facade.precise_positioning is True                                # default: correct to the tick
-    values["rotary_motors.precise_positioning"] = False
+    assert facade.same_direction_approach is False and facade.approach_overshoot_deg == 1.0
+    values.update({"rotary_motors.precise_positioning": False, "rotary_motors.same_direction_approach": True,
+                   "rotary_motors.approach_overshoot_deg": 0.5})
     facade.load_settings()
     assert facade.precise_positioning is False
+    assert facade.same_direction_approach is True and facade.approach_overshoot_deg == 0.5
 
 
 # --------------------------------------------------------------------------- B30: connect to the ESP32 board

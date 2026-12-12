@@ -15,6 +15,9 @@
 - **No XY move to the J0 point between clusters** (P6.4): it approached every cluster from a random side, and the
   axes' backlash showed as seams. The head now goes straight to the next cluster's start; Z is only raised before a
   segment (never lowered on its own).
+- **Rotary approach from one side** (P6.5): setting `rotary_motors.same_direction_approach` (default `false`). On,
+  the stage reaches every job angle with a rising angle (`approach_overshoot_deg`, default 1°), so the belt's
+  backlash is the same for every cluster.
 - B32: the rotary stages can be reconnected after a fault.
 - B34: a garbled (`okk`) or lost `ok` from the Artisan no longer stops a job: any answer starting with `ok` counts,
   and a job move without an ack is checked with `M114` (machine at the target → the job goes on, with a warning).

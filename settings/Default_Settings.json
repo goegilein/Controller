@@ -72,7 +72,9 @@
     "control_mode": "position",
     "record_loop": false,
     "radial_correction_sign": 1,
-    "precise_positioning": true
+    "precise_positioning": true,
+    "same_direction_approach": false,
+    "approach_overshoot_deg": 1.0
   },
   "overview_camera": {
     "camera_index": -1,
