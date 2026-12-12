@@ -25,6 +25,7 @@ import numpy as np
 
 from machine_core import messages as m
 from machine_core.jcode import Move, Other, check_header, read_job
+from machine_core.marlin import AckTimeout
 from machine_core.state import MachineState as S
 
 
@@ -270,6 +271,7 @@ class JobRunner:
                 text = item.text
                 if text.split()[0].upper() in ("M3", "M4"):
                     self.mode_line = text
+                w._send(text)
             else:
                 point = matrix @ np.array([*item.target, 1.0])
                 words = list(item.words)
@@ -285,9 +287,38 @@ class JobRunner:
                 text = " ".join([item.code] + axes + words)
                 last = point
                 w.position = tuple(round(float(v), 4) for v in point[:3])
-            w._send(text)
+                self._send_move(text, point, item.duration)
             self.remaining = max(0.0, self.remaining - item.duration)
             self._progress(si, gi)
+
+    def _send_move(self, text, point, duration):
+        """B34: send one job move. Without an ack after `move_ack_timeout` + its duration, ask M114 (up to
+        `move_ack_probes` times): the machine standing at the move's target means the line was taken and its `ok`
+        was lost in the firmware's own messages -> go on (warning). Another position or no answer -> AckTimeout."""
+        w, cfg = self.w, self.w.config
+        try:
+            w._send(text, timeout=cfg.move_ack_timeout + duration)
+            return
+        except AckTimeout:
+            pass
+        for probe in range(1, cfg.move_ack_probes + 1):
+            try:
+                answer = w._send("M114")
+            except AckTimeout:
+                continue
+            reported = next((line for line in answer if line.startswith("X:") and "Y:" in line and "Z:" in line), None)
+            if reported is None:
+                continue                                    # e.g. the late ok of the move answered the M114
+            try:
+                pos = [float(part.split(":")[1]) for part in reported.split()[:3]]
+            except (IndexError, ValueError):
+                continue
+            if all(abs(p - float(t)) <= cfg.move_ack_tolerance for p, t in zip(pos, point[:3])):
+                w._log(f"no 'ok' for {text!r}; the machine reports the target (M114), the job goes on", "warning")
+                return
+            raise AckTimeout(f"no acknowledgement for {text!r}; the machine reports "
+                             f"X{fmt(pos[0])} Y{fmt(pos[1])} Z{fmt(pos[2])}, not the target")
+        raise AckTimeout(f"no acknowledgement for {text!r}, no position answer to M114 either")
 
     def _move_to(self, point):
         w = self.w

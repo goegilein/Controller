@@ -41,7 +41,9 @@ class SendsBlocked(Exception):
 
 
 def is_ok(line: str) -> bool:
-    return line == "ok" or line.startswith("ok ")
+    """B34: any line starting with "ok" – the Snapmaker firmware writes its own messages into the answers, so an ack
+    may arrive garbled (seen: "okk", job stopped 2026-12-12). No other Marlin / Snapmaker answer starts with "ok"."""
+    return line.startswith("ok")
 
 
 class MarlinConnection:

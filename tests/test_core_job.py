@@ -252,6 +252,65 @@ def test_cable_pulled_during_a_job(tmp_path):
     rig.close()
 
 
+# --------------------------------------------------------------------------- B34: lost acks of job moves
+
+def drop_once(predicate):
+    """sim.drop_ack for the first line that matches."""
+    hit = []
+
+    def drop(line):
+        if not hit and predicate(line):
+            hit.append(line)
+            return True
+        return False
+    drop.hit = hit
+    return drop
+
+
+def ack_rig():
+    rig = Rig(realtime=False)
+    rig.worker.config.move_ack_timeout = 0.2
+    rig.worker.config.ack_timeout = 0.5
+    rig.connect()
+    return rig
+
+
+def test_a_lost_ok_of_a_job_move_is_checked_with_m114_and_the_job_goes_on():
+    """B34 (job stopped 2026-12-12): the Artisan took the line, its ok got lost in the firmware's own messages."""
+    rig = ack_rig()
+    rig.sim.drop_ack = drop_once(lambda line: line.startswith("G1"))
+    start_job(rig, [JobStep("s", str(JOBS / "long_moves.nc"), step_transform(100, 100, 0))])
+    sent = rig.sent()
+    lost = rig.sim.drop_ack.hit[0]
+    assert sent[sent.index(lost) + 1] == "M114"
+    assert rig.state == "idle" and not rig.of(m.ErrorRaised)
+    assert any("no 'ok' for" in e.text and e.level == "warning" for e in rig.of(m.LogLine))
+    assert len(burns(rig.sim)) == sum(1 for line in sent if line.startswith("G1"))
+    rig.close()
+
+
+def test_a_lost_ok_with_the_machine_elsewhere_stops_the_job():
+    rig = ack_rig()
+    rig.sim.drop_ack = drop_once(lambda line: line.startswith("G1"))
+    rig.sim.extra_lines = lambda line: ["X:1.000 Y:2.000 Z:3.000 A:0.000"] if line == "M114" else []
+    start_job(rig, [JobStep("s", str(JOBS / "long_moves.nc"), step_transform(100, 100, 0))], state="error")
+    assert "the machine reports X1 Y2 Z3, not the target" in rig.of(m.ErrorRaised)[0].message
+    assert rig.sent()[-2:] == ["M5", "M9"]
+    rig.close()
+
+
+def test_a_lost_ok_without_an_m114_answer_stops_the_job():
+    rig = ack_rig()
+    first = drop_once(lambda line: line.startswith("G1"))
+    rig.sim.drop_ack = lambda line: first(line) or (bool(first.hit) and line == "M114")
+    start_job(rig, [JobStep("s", str(JOBS / "long_moves.nc"), step_transform(100, 100, 0))], state="error")
+    assert "no position answer to M114 either" in rig.of(m.ErrorRaised)[0].message
+    sent = rig.sent()
+    after = sent[sent.index(first.hit[0]) + 1:]
+    assert after[:after.index("M5")] == ["M114"] * 3
+    rig.close()
+
+
 # --------------------------------------------------------------------------- preflight (P2.5)
 
 @pytest.mark.parametrize("transform, lines, message", [

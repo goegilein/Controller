@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from machine_core.marlin import AckTimeout, ConnectionLost, FirmwareError, MarlinConnection
+from machine_core.marlin import AckTimeout, ConnectionLost, FirmwareError, MarlinConnection, is_ok
 from machine_core.sim import SimArtisan
 from machine_core.transport import SimTransport
 
@@ -38,6 +38,15 @@ def test_stray_ok_is_dropped_not_taken_as_ack(sim):
     assert con.send("M8") == ["ok"]
     time.sleep(0.1)
     assert con.send("M114")[0].startswith("X:")
+
+
+def test_a_garbled_ok_still_counts(sim):
+    """B34: the Snapmaker firmware writes its own messages into the answers (seen 2026-12-12: "okk")."""
+    con = connect(sim)
+    sim.drop_ack = lambda line: line == "M8"
+    sim.extra_lines = lambda line: ["okk"] if line == "M8" else []
+    assert con.send("M8", timeout=0.5) == ["okk"]
+    assert is_ok("ok") and is_ok("ok T:20") and not is_ok("open") and not is_ok("X:1 ok")
 
 
 def test_missing_ack_raises_instead_of_continuing(sim):

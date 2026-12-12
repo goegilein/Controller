@@ -59,6 +59,10 @@ class ArtisanConfig:
     max_feed: float = None               # mm/min; None = not checked (Artisan limit unknown)
     home_timeout: float = 120.0
     ack_timeout: float = 10.0
+    # B34: a job move without its ack after this (+ the move's duration) is checked with M114 instead of stopping
+    move_ack_timeout: float = 2.0
+    move_ack_probes: int = 3
+    move_ack_tolerance: float = 0.01     # mm; M114 reports 3 decimals (the simulator 2), hatch pitch ≥ 0.05
     poll_interval: float = 0.1           # M114 while idle
     jog_interval: float = 0.1            # continuous jog increment
 

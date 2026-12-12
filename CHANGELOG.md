@@ -13,6 +13,8 @@
   the stage accepts the servo's first stop within 4 ticks instead of correcting to the tick: shorter pauses between
   clusters; CorrRadErr can take out the rest.
 - B32: the rotary stages can be reconnected after a fault.
+- B34: a garbled (`okk`) or lost `ok` from the Artisan no longer stops a job: any answer starting with `ok` counts,
+  and a job move without an ack is checked with `M114` (machine at the target → the job goes on, with a warning).
 - B33: a process step loads J-codes with relative `J1` names (BildHatcher 2.x export folder); a missing segment
   file is an error instead of a step with 0 s.
 
