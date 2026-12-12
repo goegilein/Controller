@@ -9,7 +9,7 @@ from machine_bridge import ArtisanFacade, MachineBridge
 from machine_core.sim import SimArtisan
 from machine_core.transport import SimTransport
 from test_bridge import pump, qapp  # noqa: F401  (fixture)
-from test_core_job import JOBS, Rotary, burns, steps_for, write_jcode, start_job
+from test_core_job import JOBS, Rotary, moving_burns, steps_for, write_jcode, start_job
 from test_core_worker import Rig
 
 
@@ -58,14 +58,14 @@ def test_job_from_the_process_steps_burns_like_the_runner(qapp, tmp_path):
     start = len(s.sim.moves)
     s.ph.start_process()
     pump(lambda: s.states[-2:] == ["Running", "Idle"], timeout=60, what="job done")
-    got = [(pos, armed) for code, pos, armed in s.sim.moves[start:] if code == "G1"]
+    got = moving_burns(s.sim.moves[start:])
     s.close()
 
     rig = Rig(realtime=False, rotary=Rotary(None))
     rig.worker.rotary.sim = rig.sim
     rig.connect()
     start_job(rig, steps_for(jcode))
-    expected = burns(rig.sim)
+    expected = moving_burns(rig.sim.moves)
     rig.close()
     assert len(got) == len(expected) > 40
     assert all(np.allclose(a[0], b[0], atol=1e-6) and a[1] == b[1] for a, b in zip(got, expected))

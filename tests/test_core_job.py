@@ -57,6 +57,15 @@ def burns(sim):
     return [(pos, armed) for code, pos, armed in sim.moves if code == "G1"]
 
 
+def moving_burns(moves):
+    """G1 that move; a G1 without axes (feed only) stands wherever the head is (P6.4: no move to the origin)."""
+    out = []
+    for k, (code, pos, armed) in enumerate(moves):
+        if code == "G1" and (k == 0 or not np.allclose(pos, moves[k - 1][1], atol=1e-9)):
+            out.append((pos, armed))
+    return out
+
+
 # --------------------------------------------------------------------------- equivalence with v1.0
 
 def test_same_burn_path_as_v1(monkeypatch, tmp_path):
@@ -78,13 +87,13 @@ def test_same_burn_path_as_v1(monkeypatch, tmp_path):
     if ph.execution_thread is not None:
         ph.execution_thread.join(30)
     old.connected = False
-    old_burns = [(pos, armed) for code, pos, armed in old_sim.moves[start:] if code == "G1"]
+    old_burns = moving_burns(old_sim.moves[start:])
 
     rig = Rig(realtime=False, rotary=Rotary(None))
     rig.worker.rotary.sim = rig.sim
     rig.connect()
     start_job(rig, steps_for(jcode))
-    new_burns = burns(rig.sim)
+    new_burns = moving_burns(rig.sim.moves)
     rig.close()
 
     assert len(new_burns) == len(old_burns) > 40
@@ -249,6 +258,78 @@ def test_cable_pulled_during_a_job(tmp_path):
     wait_for(lambda: rig.state == "error", timeout=15, what="error")
     assert "connection lost" in rig.of(m.ErrorRaised)[0].message
     rig.submit_and_wait(m.Resume(), state="error")                         # nothing resumes
+    rig.close()
+
+
+# --------------------------------------------------------------------------- P6.4: no XY move to the segment origin
+
+def cluster(tmp_path, name, x0, z=0.0):
+    """A BildHatcher-like cluster: header lines without axes, lines stepping -X from x0, pitch 0.05."""
+    lines = ["G90", "G0 F6000", "G1 F6000", "M3 P0"]
+    for k in range(3):
+        x = x0 - 0.05 * k
+        lines += [f"G0 X{x:.3f} Y5 Z{z:.3f} F6000", f"G1 X{x:.3f} Y-5 P70 S178.5 F5100"]
+    lines.append("M5")
+    (tmp_path / name).write_text("\n".join(lines), encoding="utf-8")
+
+
+def g_lines(rig, start=0):
+    return [line for line in rig.sent()[start:] if line.startswith(("G0", "G1"))]
+
+
+def test_clusters_are_approached_from_where_the_last_one_ended(tmp_path):
+    """Seams between clusters (user test 2026-12-12): the XY move to the J0 origin approached every cluster from the
+    origin's side, the axes' backlash shifted its first line. Now the cluster's own first G0 sets the direction."""
+    cluster(tmp_path, "b1.nc", 1.0)
+    cluster(tmp_path, "b2.nc", 0.85)
+    (tmp_path / "job.jcode").write_text("J0 X0 Y0 Z0 R0\nJ1 b1.nc\nJ0 X0 Y0 Z0 R0\nJ1 b2.nc\n", encoding="utf-8")
+    rig = Rig(realtime=False)
+    rig.connect()
+    rig.submit_and_wait(m.MoveTo(100, 100, 0))
+    before = len(rig.sent())
+    start_job(rig, [JobStep("s", str(tmp_path / "job.jcode"), step_transform(100, 100, 0))])
+    sent = g_lines(rig, before)
+    x = 100 + LASER_1064[0]
+    assert not any(line.startswith(f"G0 X{x:g} Y") for line in sent)       # never at the origin (X0 of the cluster)
+    assert "G0 F6000" in sent and "G1 F6000" in sent                        # feed-only lines stay without axes
+    b1_end = sent.index(f"G1 X{x + 0.9:g} Y{100 + LASER_1064[1] - 5:g} P70 S178.5 F5100")
+    assert sent[b1_end + 1:b1_end + 4] == ["G0 F6000", "G1 F6000",
+                                           f"G0 X{x + 0.85:g} Y{100 + LASER_1064[1] + 5:g} Z0 F6000"]
+    rig.close()
+
+
+def test_z_is_only_raised_before_a_segment_and_lowered_after_xy(tmp_path):
+    cluster(tmp_path, "a.nc", 1.0)
+    cluster(tmp_path, "b.nc", 0.5)
+    (tmp_path / "job.jcode").write_text("J0 X0 Y0 Z0 R0\nJ1 a.nc\nJ0 X0 Y0 Z3 R90\nJ1 a.nc\n"
+                                        "J0 X0 Y0 Z0 R180\nJ1 b.nc\n", encoding="utf-8")
+    rotary = Rotary(None)
+    rig = Rig(realtime=False, rotary=rotary)
+    rotary.sim = rig.sim
+    rig.connect()
+    rig.submit_and_wait(m.MoveTo(100, 100, 0))
+    before = len(rig.sent())
+    start_job(rig, [JobStep("s", str(tmp_path / "job.jcode"), step_transform(100, 100, 0), rot_motor_id=1)])
+    sent = g_lines(rig, before)
+    z_only = [line for line in sent if line.startswith("G0 Z")]
+    assert z_only == ["G0 Z3 F1800"]                                        # up before segment 2, never down alone
+    i = sent.index("G0 X121.8 Y93.7 F6000")                               # segment 3: XY at Z 3 first ...
+    assert sent[i + 1] == "G0 X121.8 Y93.7 Z0 F6000"                        # ... then down (the cluster's G0)
+    assert sent[sent.index("G0 Z3 F1800") - 1].startswith("G1 X122.2")     # raised where segment 1 ended
+    assert len(rotary.calls) == 3 and all(c[3] for c in rotary.calls)       # turned with the head standing still
+    rig.close()
+
+
+def test_a_segment_that_starts_burning_still_starts_at_its_origin(tmp_path):
+    (tmp_path / "burn.nc").write_text("G1 X5 P20 S51 F600\n", encoding="utf-8")
+    rig = Rig(realtime=False)
+    rig.connect()
+    rig.submit_and_wait(m.MoveTo(10, 10, 0))
+    start_job(rig, [JobStep("s", str(tmp_path / "burn.nc"), step_transform(100, 100, 0))])
+    first = burns(rig.sim)[0][0]
+    assert np.allclose(first, np.array([105, 100, 0]) + LASER_1064)
+    i = next(k for k, (code, *_) in enumerate(rig.sim.moves) if code == "G1")
+    assert np.allclose(rig.sim.moves[i - 1][1], np.array([100, 100, 0]) + LASER_1064)  # from the origin
     rig.close()
 
 

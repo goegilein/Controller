@@ -12,6 +12,9 @@
 - **Quick rotary positioning** (P6.3): setting `rotary_motors.precise_positioning` (default `true`). With `false`
   the stage accepts the servo's first stop within 4 ticks instead of correcting to the tick: shorter pauses between
   clusters; CorrRadErr can take out the rest.
+- **No XY move to the J0 point between clusters** (P6.4): it approached every cluster from a random side, and the
+  axes' backlash showed as seams. The head now goes straight to the next cluster's start; Z is only raised before a
+  segment (never lowered on its own).
 - B32: the rotary stages can be reconnected after a fault.
 - B34: a garbled (`okk`) or lost `ok` from the Artisan no longer stops a job: any answer starting with `ok` counts,
   and a job move without an ack is checked with `M114` (machine at the target → the job goes on, with a warning).

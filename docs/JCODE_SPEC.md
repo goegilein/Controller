@@ -43,6 +43,13 @@ machine = T_laser · T_step(s) · Trans(J0 X, Y, Z) · p
 - `T_laser` is the laser offset of the detected toolhead, a pure translation in machine coordinates.
 - `J0 R` is added to the step's rotary base angle and turns the rotary stage. The stage turns only while the head
   stands still, after `M400`.
+- Between segments the head does **not** move to the J0 point in X / Y (P6.4). If the next segment's J0 point lies
+  higher, Z is raised first (before the stage turns); Z never goes down on its own. The segment's own first `G0`
+  approaches its start from where the head stands; if it lowers Z, X / Y are moved first, then Z. So the
+  **approach direction of every cluster is set by the segment file**: a generator should approach the first line from
+  the side in which the following lines step, so the axes' backlash is the same as inside the cluster. A segment
+  whose first move is a `G1` still starts at its J0 point.
+- `G0` / `G1` without `X Y Z` (feed only, e.g. `G1 F6000`) are sent without axes and do not move.
 
 ### 1.4 G-code segments
 

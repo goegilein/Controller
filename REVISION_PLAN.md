@@ -25,7 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
-| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0 |
 
 ---
 
@@ -459,6 +459,17 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   much shorter laser-off times between clusters on the rotary (seam cause "pause", see the flat cluster test of
   2026-12-11); the remaining error can be taken out with CorrRadErr. **Changes only the servo commands**, nothing
   sent to the Artisan; the run log records the setting. Tests: `tests/test_core_stages.py`. Hardware test open.
+- [~] P6.4 **No XY move to the J0 point between segments** (user 2026-12-12). Cause found with the flat cluster tests
+  of 2026-12-11/12: the job moved to every segment's J0 point (`G0 X Y F1800`) and the cluster's first `G0` then
+  approached its start from the J0 point's side. Where that was the opposite of the direction the lines step in, the
+  X backlash shifted the first line and a seam showed (test A: all clusters left of the origin – no seam; test B: all
+  right – all 4 seams; a single cluster – no seam). Now: before a segment only Z is raised if its J0 point lies higher
+  (before the rotary turns); Z never goes down on its own – the cluster's first `G0` lowers it after its XY move
+  (split into two lines). The stage turns where the last segment ended. A segment that starts with a `G1` still
+  moves to its J0 point; `G0` / `G1` without axes are sent without axes. CorrRadErr only shifts the segment (its
+  first `G0` goes to the shifted start). **Changes what is sent to the Artisan.** Open (BildHatcher): approach every
+  cluster from the side its lines step to (anti-backlash lead-in), so the direction is right whatever came before.
+  Tests: `tests/test_core_job.py`, `docs/JCODE_SPEC.md` 1.3. Hardware test open.
 
 ---
 
@@ -549,3 +560,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-11 | P6.2: work area per toolhead, 1064 nm head Z min 30 | see git log |
 | 2026-12-11 | P6.3: setting `rotary_motors.precise_positioning` (quick rotary positioning) | see git log |
 | 2026-12-12 | B34: garbled / lost `ok` no longer stops a job (tolerant ack, M114 check) | see git log |
+| 2026-12-12 | P6.4: no XY move to the J0 point between segments (backlash seams); Z only raised | see git log |

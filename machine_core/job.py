@@ -6,8 +6,10 @@ T_laser is the toolhead's laser offset, a pure translation in machine coordinate
 Every G0 / G1 is sent as an absolute G90 move in machine coordinates; no G92 (C5). An axis is written when the
 raw line wrote it or when the transform changes it (rotation), so a pure translation keeps the lines of v1.0.
 
-Per segment: wait until the previous one is done (M400), move Z-safe to the segment origin, turn the rotary axis
-(only with the head standing still), stream the segment with one line in flight, M400.
+Per segment: wait until the previous one is done (M400), raise Z if the segment origin lies higher (P6.4: no XY move
+to the origin – it set a random approach direction, and the axes' backlash showed as seams between clusters), turn the
+rotary axis (only with the head standing still), stream the segment with one line in flight, M400. The cluster's
+own first G0 approaches its start; a segment that starts with a G1 still moves to its origin first.
 Pause (C4): stop streaming, wait until the queued moves are done, laser off (M5). Resume: restore the laser mode
 line and the last power words on the next G1. Stop / emergency stop come through the worker's stop path.
 At the end: laser off, back to the start position. The work position is never touched (fixes B18).
@@ -228,7 +230,9 @@ class JobRunner:
             for gi, seg in enumerate(segments, 1):
                 matrix = laser @ step.transform @ translation(*seg.ref[:3])
                 self._sync(seg.duration)
-                self._move_to(matrix @ np.array([0.0, 0.0, 0.0, 1.0]))
+                origin = matrix @ np.array([0.0, 0.0, 0.0, 1.0])
+                if origin[2] > w.position[2] + 1e-6:
+                    self._raise_to(origin[2])                # P6.4: only up, before the rotary turns
                 if step.rot_motor_id is not None:
                     self._sync(0)
                     reached = self.rotary.move_to_angle(step.rot_motor_id, step.rot_base + seg.ref[3],
@@ -237,6 +241,9 @@ class JobRunner:
                         raise JobCancelled()
                     if step.corr_rad_err:
                         matrix = self._correct_radial(step, seg, gi, matrix)
+                first = next((item for item in seg.items if isinstance(item, Move) and item.axes), None)
+                if first is not None and first.code != "G0":
+                    self._move_to(matrix @ np.array([0.0, 0.0, 0.0, 1.0]))  # starts burning: from its origin
                 self._stream(seg, matrix, si, gi)
         self._sync(0)
         for line in w.config.laser_off:
@@ -246,7 +253,7 @@ class JobRunner:
         w._update_position()
 
     def _correct_radial(self, step, seg, gi, matrix):
-        """CorrRadErr (P6.1): shift the segment in machine X by s · r · Δφ; the head moves there before the first line."""
+        """CorrRadErr (P6.1): shift the segment in machine X by s · r · Δφ (its first G0 goes to the shifted start)."""
         from machine_core.radial import correction_x
         radius = self.radii[id(step)][gi - 1]
         target = step.rot_base + seg.ref[3]
@@ -258,13 +265,15 @@ class JobRunner:
                                  "delta_deg": round(actual - target, 6), "dx_mm": round(dx, 6)})
         if abs(dx) < 1e-6:
             return matrix
-        matrix = translation(dx, 0.0, 0.0) @ matrix
-        self._move_to(matrix @ np.array([0.0, 0.0, 0.0, 1.0]))
-        return matrix
+        return translation(dx, 0.0, 0.0) @ matrix
 
     def _stream(self, seg, matrix, si, gi):
+        """P6.4: starts where the head stands (no move to the segment origin): the first move writes every axis that
+        differs, so the cluster's own first G0 sets the approach direction. Lowering Z on that first G0 is split:
+        XY at the present height, then Z down. A G0 / G1 without X / Y / Z (feed only) is sent without axes."""
         w = self.w
-        last = matrix @ np.array([0.0, 0.0, 0.0, 1.0])
+        last = np.array([*w.position, 1.0])
+        placed = False
         for item in seg.items:
             self._check_commands()
             if isinstance(item, Other):
@@ -282,12 +291,23 @@ class JobRunner:
                     elif self.restore_power and self.power_words:
                         words = words + self.power_words
                     self.restore_power = False
-                axes = [f"{a}{fmt(point[i])}" for i, a in enumerate("XYZ")
-                        if a in item.axes or abs(point[i] - last[i]) > 1e-6]
-                text = " ".join([item.code] + axes + words)
-                last = point
-                w.position = tuple(round(float(v), 4) for v in point[:3])
-                self._send_move(text, point, item.duration)
+                if not item.axes:
+                    self._send_move(" ".join([item.code] + words), last, item.duration)
+                else:
+                    if not placed and item.code == "G0" and point[2] < last[2] - 1e-6:
+                        over = np.array([point[0], point[1], last[2], 1.0])
+                        if np.abs(over[:2] - last[:2]).max() > 1e-6:
+                            self._send_move(" ".join(["G0", f"X{fmt(over[0])}", f"Y{fmt(over[1])}"] + words),
+                                            over, 0.0)
+                            last = over
+                            w.position = tuple(round(float(v), 4) for v in over[:3])
+                    placed = True
+                    axes = [f"{a}{fmt(point[i])}" for i, a in enumerate("XYZ")
+                            if a in item.axes or abs(point[i] - last[i]) > 1e-6]
+                    text = " ".join([item.code] + axes + words)
+                    last = point
+                    w.position = tuple(round(float(v), 4) for v in point[:3])
+                    self._send_move(text, point, item.duration)
             self.remaining = max(0.0, self.remaining - item.duration)
             self._progress(si, gi)
 
@@ -319,6 +339,14 @@ class JobRunner:
             raise AckTimeout(f"no acknowledgement for {text!r}; the machine reports "
                              f"X{fmt(pos[0])} Y{fmt(pos[1])} Z{fmt(pos[2])}, not the target")
         raise AckTimeout(f"no acknowledgement for {text!r}, no position answer to M114 either")
+
+    def _raise_to(self, z):
+        """P6.4: Z up only, XY stays (the cluster's own first G0 approaches its start)."""
+        w = self.w
+        f = f"F{fmt(min(w.config.default_speed, w.config.max_z_speed) * 60)}"
+        for line in ("G90", f"G0 Z{fmt(z)} {f}"):
+            w._send(line)
+        w.position = (w.position[0], w.position[1], float(z))
 
     def _move_to(self, point):
         w = self.w
