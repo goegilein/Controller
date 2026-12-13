@@ -262,9 +262,13 @@ class JobRunner:
         except Exception:
             return
         target = step.rot_base + seg.ref[3]
-        self.rotary_positions.append({"step": step.name, "segment": gi, "file": Path(seg.source).name,
-                                      "target_deg": round(target, 6), "actual_deg": round(actual, 6),
-                                      "delta_deg": round(actual - target, 6)})
+        entry = {"step": step.name, "segment": gi, "file": Path(seg.source).name,
+                 "target_deg": round(target, 6), "actual_deg": round(actual, 6), "delta_deg": round(actual - target, 6)}
+        try:                                     # P6.8: corrections and back travel of the final move
+            entry.update(self.rotary.move_report(step.rot_motor_id) or {})
+        except Exception:
+            pass
+        self.rotary_positions.append(entry)
 
     def _correct_radial(self, step, seg, gi, matrix):
         """CorrRadErr (P6.1): shift the segment in machine X by s · r · Δφ (its first G0 goes to the shifted start)."""

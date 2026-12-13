@@ -25,7 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
-| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach; P6.6 settings completed; P6.7 rotary ticks rounded, reached angle logged |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach; P6.6 settings completed; P6.7 rotary ticks rounded, reached angle logged; P6.8 rotary back travel logged |
 
 ---
 
@@ -493,6 +493,14 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   gets `rotary_positions` (target / reached angle per segment, also without CorrRadErr). Open: hardware test;
   the X step quantization (80 steps/mm = 12.5 µm) left 2.9 µm at the seams 1–2 and 3–4 with CorrRadErr – a
   combined tick / X step choice is the next possible step (estimate given to the user 2026-12-13).
+- [~] P6.8 **Log whether the rotary's final motion ran backward** (user 2026-12-13): the ST3215 encoder sits on the
+  motor, before the 3:1 gear. When the servo ends past the target, the precise mode corrects backward; the encoder
+  then reports the target, but the gear's backlash may have eaten that travel, and CorrRadErr computes with the
+  wrong angle. Before a possible "correct in one direction only" mode, the run log shows per segment
+  (`rotary_positions`): `start_ticks`, `target_ticks`, `reached_ticks`, `corrections` (`+` / `-` per correction
+  goal), `backward_correction`, `past_ticks` (furthest point beyond the target), `back_ticks` (travel back from it).
+  Only a record, nothing sent changes. Next: user's job with 20 blocks, compare seams with `back_ticks > 0`; then a
+  backlash test (same angle from below / above, one line each).
 
 ---
 
@@ -589,3 +597,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-13 | B35: CorrRadErr reads the BildHatcher 2.3 info file (radius on the process block) | see git log |
 | 2026-12-13 | P6.7: rotary target rounded to the nearest tick; reached angle per segment in the run log | see git log |
 | 2026-12-13 | P6.7: guide for BildHatcher (seams on a cylinder: whole-tick rotary steps, X step grid, radius, seam bias) in [docs/BILDHATCHER_SEAMS.md](docs/BILDHATCHER_SEAMS.md) | see git log |
+| 2026-12-13 | P6.8: run log shows corrections and back travel of every rotary move | see git log |

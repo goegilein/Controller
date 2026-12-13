@@ -142,6 +142,7 @@ class SimStageBus:
         self.position_mode = set()
         self.single_turn_feedback = False   # fault for tests: position mode without full-angle feedback
         self.servo_deadband = 0             # position mode: stops this many ticks short, no move for a closer goal
+        self.servo_overshoot = 0            # fault for tests: the next arrival ends this many ticks further (once)
         self.released = set()
         self.writes = []                 # (time, id, speed)
         self.closed = False
@@ -178,7 +179,8 @@ class SimStageBus:
                     move = mo["speed"] * dt
                     if abs(dist - move) <= self.servo_deadband or abs(move) >= abs(dist):
                         # arrives: on the goal, or (dead band) that many ticks short of it
-                        mo["pos"] = mo["goal"] - (1 if dist > 0 else -1) * self.servo_deadband
+                        mo["pos"] = mo["goal"] - (1 if dist > 0 else -1) * (self.servo_deadband - self.servo_overshoot)
+                        self.servo_overshoot = 0
                         mo["speed"] = 0.0
                     else:
                         mo["pos"] += move
@@ -408,6 +410,7 @@ class ServoPositionMotor(StageMotor):
         self._prev_ticks = self.total_ticks
         self.accuracy_note = None
         self.precise = True            # P6.3: False = accept the first stop within `accept`
+        self.move_info = None          # P6.8: start, target, corrections, furthest point of the last move (run log)
 
     def update_from_raw(self, new_raw_pos):
         if abs(new_raw_pos - self.last_raw_pos) > TICKS_PER_REV // 2:
@@ -433,6 +436,8 @@ class ServoPositionMotor(StageMotor):
             self.target_ticks = self.goal_ticks = new_target
             self.corrections = 0
             self.still_cycles = 0
+            self.move_info = {"start": self.total_ticks, "target": new_target, "corrections": [],
+                              "peak": self.total_ticks}
         if abs(self.target_ticks - self.total_ticks) > self.tolerance or self.sent_goal != self.goal_ticks:
             self.position_reached = False
             self.position_stable_counter = 0
@@ -449,6 +454,10 @@ class ServoPositionMotor(StageMotor):
         """One control cycle: the goal to write, or None. Updates `position_reached`."""
         self.still_cycles = self.still_cycles + 1 if self.total_ticks == self._prev_ticks else 0
         self._prev_ticks = self.total_ticks
+        info = self.move_info
+        if info is not None and not self.position_reached and not self.stopped:
+            up = info["target"] >= info["start"]
+            info["peak"] = max(info["peak"], self.total_ticks) if up else min(info["peak"], self.total_ticks)
         if self.sent_goal != self.goal_ticks:
             return self.goal_ticks
         error = self.target_ticks - self.total_ticks
@@ -464,6 +473,8 @@ class ServoPositionMotor(StageMotor):
                 self.corrections += 1
                 self.still_cycles = 0
                 self.goal_ticks = self.target_ticks + (1 if error > 0 else -1) * (self.base_aim + self.corrections - 1)
+                if self.move_info is not None:
+                    self.move_info["corrections"].append(1 if error > 0 else -1)
                 return self.goal_ticks
             elif abs(error) <= self.accept:
                 self.accuracy_note = f"motor {self.ID}: stands {abs(error)} ticks from the target"
@@ -752,6 +763,24 @@ class RotaryStages:
                 raise StageError(f"no rotary motor {sid}")
             mo = motors[0]
             return mo.total_ticks / TICKS_PER_REV * 360.0 / mo.gear_ratio
+
+    def move_report(self, sid):
+        """P6.8: how the last move of motor `sid` ended, for the run log; None without position mode.
+        `corrections`: direction of each correction goal (+1 up, −1 down). `past_ticks`: furthest point beyond the
+        target in the move direction. `back_ticks`: how far the motor came back from that point, i.e. its last motion
+        ran against the move direction (> 0: the gear's backlash may have eaten it, the encoder sits on the motor)."""
+        with self.lock:
+            motors = self._motors(sid)
+            info = getattr(motors[0], "move_info", None) if len(motors) == 1 else None
+            if info is None:
+                return None
+            reached = motors[0].total_ticks
+        d = 1 if info["target"] >= info["start"] else -1
+        return {"start_ticks": info["start"], "target_ticks": info["target"], "reached_ticks": reached,
+                "corrections": "".join("+" if c > 0 else "-" for c in info["corrections"]),
+                "backward_correction": any(c != d for c in info["corrections"]),
+                "past_ticks": max(0, (info["peak"] - info["target"]) * d),
+                "back_ticks": max(0, (info["peak"] - reached) * d)}
 
     def accept_window_deg(self, sid):
         """Largest angle error (deg) a settled stage may keep: the accept window of the position mode (the wheel mode

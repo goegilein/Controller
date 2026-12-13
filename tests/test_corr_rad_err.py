@@ -133,6 +133,7 @@ def test_reached_angle_is_logged_without_corr_rad_err_too(tmp_path):
     (pos,) = log["rotary_positions"]
     assert pos["file"] == "Part_block-1_cluster-1.nc" and pos["target_deg"] == 31
     assert pos["actual_deg"] == pytest.approx(actual, abs=1e-6) and pos["delta_deg"] < 0
+    assert pos["corrections"] == "+++" and pos["backward_correction"] is False and pos["back_ticks"] == 0   # P6.8
     assert log["radial_corrections"] == []
 
 

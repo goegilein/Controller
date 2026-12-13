@@ -455,3 +455,36 @@ def test_target_ticks_are_rounded_not_cut_off():
     assert mo.ticks(92.101755) == 3144
     assert mo.ticks(95.04) == 3244
     assert mo.ticks(-92.101755) == -3144
+
+
+def _stage(deadband=2):
+    bus = SimStageBus((1,), cycle_dt=0.02)
+    bus.servo_deadband = deadband
+    s = RotaryStages(lambda: bus, control_mode="position")
+    s.connect()
+    s.motors[0].speed_limit = 3000
+    return bus, s
+
+
+def test_move_report_of_a_normal_move():
+    """P6.8: the servo stops 2 short, one correction upward, no back travel."""
+    bus, s = _stage()
+    assert s.move_to_angle(1, 10, wait_for_position=True, timeout=30) is True
+    r, ticks = s.move_report(1), s.motors[0].ticks(10)
+    s.disconnect()
+    assert r["target_ticks"] == r["reached_ticks"] == ticks and r["start_ticks"] == 0
+    assert r["corrections"] == "+" and not r["backward_correction"]
+    assert r["past_ticks"] == 0 and r["back_ticks"] == 0
+
+
+def test_move_report_shows_a_correction_backward():
+    """P6.8: the servo ends 2 ticks past the target; the correction goes down and the motor travels back 2 ticks
+    (that travel may be eaten by the gear's backlash)."""
+    bus, s = _stage()
+    bus.servo_overshoot = 4
+    assert s.move_to_angle(1, 10, wait_for_position=True, timeout=30) is True
+    r = s.move_report(1)
+    s.disconnect()
+    assert r["reached_ticks"] == r["target_ticks"]
+    assert r["corrections"] == "-" and r["backward_correction"]
+    assert r["past_ticks"] == 2 and r["back_ticks"] == 2
