@@ -284,7 +284,8 @@ class StageMotor:
         self.position_changed_callback = []
 
     def ticks(self, angle):
-        return int((angle / 360.0) * TICKS_PER_REV * self.gear_ratio)
+        """Nearest tick of a stage angle (P6.7: rounded, not cut off; the error is at most half a tick)."""
+        return round((angle / 360.0) * TICKS_PER_REV * self.gear_ratio)
 
     def angle(self, ticks):
         return round((ticks / TICKS_PER_REV) * 360.0 / self.gear_ratio, 2)

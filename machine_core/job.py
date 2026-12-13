@@ -112,6 +112,7 @@ class JobRunner:
         self.events = []               # (time, "paused" / "resumed") for the run log (P3.4)
         self.radii = {}                # id(step) -> cylinder radius per segment (CorrRadErr, P6.1)
         self.corrections = []          # per corrected segment: angles and ΔX, for the run log
+        self.rotary_positions = []     # per segment on a rotary: target and reached angle, for the run log (P6.7)
         self.mode_line = None          # last M3 / M4 line, restored on resume
         self.power_words = []          # last S / P words of a G1, restored on resume
         self.restore_power = False
@@ -239,6 +240,7 @@ class JobRunner:
                                                         wait_for_position=True, cancel=w._stop_requested.is_set)
                     if reached is False:
                         raise JobCancelled()
+                    self._record_angle(step, seg, gi)
                     if step.corr_rad_err:
                         matrix = self._correct_radial(step, seg, gi, matrix)
                 first = next((item for item in seg.items if isinstance(item, Move) and item.axes), None)
@@ -251,6 +253,18 @@ class JobRunner:
         self._move_to(np.array([*start, 1.0]))
         self._sync(0)
         w._update_position()
+
+    def _record_angle(self, step, seg, gi):
+        """P6.7: the reached rotary angle of every segment goes into the run log, with CorrRadErr or without. Only a
+        record: a motor that cannot report its angle (several motors on one id, a test double) is skipped."""
+        try:
+            actual = self.rotary.precise_angle(step.rot_motor_id)
+        except Exception:
+            return
+        target = step.rot_base + seg.ref[3]
+        self.rotary_positions.append({"step": step.name, "segment": gi, "file": Path(seg.source).name,
+                                      "target_deg": round(target, 6), "actual_deg": round(actual, 6),
+                                      "delta_deg": round(actual - target, 6)})
 
     def _correct_radial(self, step, seg, gi, matrix):
         """CorrRadErr (P6.1): shift the segment in machine X by s · r · Δφ (its first G0 goes to the shifted start)."""

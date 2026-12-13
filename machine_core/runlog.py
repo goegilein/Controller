@@ -82,6 +82,7 @@ class RunLog:
         ended = _now()
         self.data.update(ended=ended.isoformat(timespec="seconds"), result=result, message=message,
                          duration_s=round((ended - self.started).total_seconds(), 1),
+                         rotary_positions=list(getattr(self.runner, "rotary_positions", [])),
                          radial_corrections=list(getattr(self.runner, "corrections", [])),
                          events=[{"time": t.isoformat(timespec="seconds"), "event": e}
                                  for t, e in getattr(self.runner, "events", [])])

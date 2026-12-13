@@ -25,7 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
-| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach; P6.6 settings completed |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach; P6.6 settings completed; P6.7 rotary ticks rounded, reached angle logged |
 
 ---
 
@@ -485,6 +485,14 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   adds the keys of the bundled file that the copy lacks, with their bundled value; the user's values are never
   changed. The old file is kept as `Default_Settings.before_<date_time>.json`; the added keys are shown once (dialog
   "User data") and written to the protocol log. Nothing sent to the machine changes. Tests: `tests/test_user_data.py`.
+- [~] P6.7 **Rotary target rounded to the nearest tick; reached angle always logged** (user 2026-12-13, after the
+  curved seam test `yellow_rect_39mmRad_1mmOvershoot`, 16:19): the servo reached its tick goal exactly on all 5
+  blocks, the remaining error was only the cut-off of the target to whole ticks (0 … −1 tick = 0 … −20 µm on
+  r = 39 mm; a step of 1.4691° = 50.15 ticks became 50, every seam 2.9 µm too narrow). `StageMotor.ticks` now
+  rounds (error ≤ ½ tick). **Changes what is sent:** the rotary goal can be one tick higher than before. The run log
+  gets `rotary_positions` (target / reached angle per segment, also without CorrRadErr). Open: hardware test;
+  the X step quantization (80 steps/mm = 12.5 µm) left 2.9 µm at the seams 1–2 and 3–4 with CorrRadErr – a
+  combined tick / X step choice is the next possible step (estimate given to the user 2026-12-13).
 
 ---
 
@@ -579,3 +587,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-12 | P6.5: setting `rotary_motors.same_direction_approach` (rotary approach from one side) | see git log |
 | 2026-12-13 | P6.5: overshoot only for a lower target; P6.6: missing settings added to the user's file | see git log |
 | 2026-12-13 | B35: CorrRadErr reads the BildHatcher 2.3 info file (radius on the process block) | see git log |
+| 2026-12-13 | P6.7: rotary target rounded to the nearest tick; reached angle per segment in the run log | see git log |

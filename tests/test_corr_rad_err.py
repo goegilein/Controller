@@ -127,6 +127,15 @@ def test_the_stage_stopping_short_is_corrected_with_x(tmp_path):
     assert log["steps"][0]["corr_rad_err"] is True and log["result"] == "done"
 
 
+def test_reached_angle_is_logged_without_corr_rad_err_too(tmp_path):
+    """P6.7: every segment on a rotary records target and reached angle in the run log."""
+    _, _, actual, (log,) = run_with_stage(tmp_path, corr=False)
+    (pos,) = log["rotary_positions"]
+    assert pos["file"] == "Part_block-1_cluster-1.nc" and pos["target_deg"] == 31
+    assert pos["actual_deg"] == pytest.approx(actual, abs=1e-6) and pos["delta_deg"] < 0
+    assert log["radial_corrections"] == []
+
+
 def test_sign_setting_flips_the_correction(tmp_path):
     _, _, actual, (log,) = run_with_stage(tmp_path, corr=True, sign=-1)
     dx = log["radial_corrections"][0]["dx_mm"]

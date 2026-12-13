@@ -5,7 +5,7 @@ import pytest
 
 from machine_core import messages as m
 from machine_core.job import JobStep, step_transform
-from machine_core.stages import TICKS_PER_REV, RotaryStages, SimStageBus, StageError, StageTimeout
+from machine_core.stages import TICKS_PER_REV, RotaryStages, ServoPositionMotor, SimStageBus, StageError, StageTimeout
 from test_core_job import JOBS
 from test_core_worker import Rig, wait_for
 
@@ -447,3 +447,11 @@ def test_the_real_port_opens_without_toggling_dtr_and_rts(monkeypatch):
     handler = PortHandler("COM6")
     _open_without_reset(handler)
     assert opened == [("COM6", False, False, 115200)] and handler.is_open
+
+
+def test_target_ticks_are_rounded_not_cut_off():
+    """P6.7: 92.101755° = 3143.74 ticks at 3:1 -> 3144 (cut off it was 3143, 15 µm short on r = 39 mm)."""
+    mo = ServoPositionMotor(1, gear_ratio=3)
+    assert mo.ticks(92.101755) == 3144
+    assert mo.ticks(95.04) == 3244
+    assert mo.ticks(-92.101755) == -3144

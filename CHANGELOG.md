@@ -20,6 +20,9 @@
   (default 1°) below, a higher one directly. So the belt's backlash is the same for every cluster.
 - **New settings appear in your settings file** (P6.6): at start, keys of the bundled `Default_Settings.json` that
   your copy lacks are added with their default value (your values stay; the old file is kept as a backup).
+- **Rotary target rounded to the nearest tick** (P6.7): it was cut off, so the stage stood up to one tick (20 µm on
+  a 39 mm radius) short. The run log lists target and reached angle of every rotary segment (`rotary_positions`),
+  with CorrRadErr or without.
 - B32: the rotary stages can be reconnected after a fault.
 - B35: CorrRadErr can be switched on again for BildHatcher 2.3 exports: the info file `format_version` 2 has the
   radius on the process block instead of in `clusters[]`; both formats are read.
