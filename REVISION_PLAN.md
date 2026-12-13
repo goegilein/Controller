@@ -588,3 +588,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-13 | P6.5: overshoot only for a lower target; P6.6: missing settings added to the user's file | see git log |
 | 2026-12-13 | B35: CorrRadErr reads the BildHatcher 2.3 info file (radius on the process block) | see git log |
 | 2026-12-13 | P6.7: rotary target rounded to the nearest tick; reached angle per segment in the run log | see git log |
+| 2026-12-13 | P6.7: guide for BildHatcher (seams on a cylinder: whole-tick rotary steps, X step grid, radius, seam bias) in [docs/BILDHATCHER_SEAMS.md](docs/BILDHATCHER_SEAMS.md) | see git log |
