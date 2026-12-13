@@ -341,13 +341,13 @@ def test_same_direction_approach_always_arrives_with_a_rising_angle():
     mo = s.motors[0]
     assert s.move_to_angle(1, 30, wait_for_position=True, timeout=30)       # 30° up: no extra move
     assert _goals(bus)[1:] == [mo.ticks(30)]
-    for target, before in ((20, -1.0), (20.5, -1.0), (20.5, None), (40, None)):
+    for target, before in ((20, -1.0), (20.1, None), (20.1, None), (20.2, None), (19.9, -1.0), (40, None)):
         n = len(_goals(bus))
         assert s.move_to_angle(1, target, wait_for_position=True, timeout=30)
         goals = _goals(bus)[n:]
-        if before is None:                                                  # same angle again / far enough up
+        if before is None:                                                  # up (also small steps) / same angle
             assert goals in ([], [mo.ticks(target)])
-        else:                                                               # down, or less than 1° up
+        else:                                                               # down: from below
             assert goals == [mo.ticks(target + before), mo.ticks(target)]
         assert bus.motors[1]["pos"] == mo.ticks(target)
     s.disconnect()

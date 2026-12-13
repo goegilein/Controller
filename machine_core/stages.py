@@ -511,7 +511,7 @@ class RotaryStages:
         self.radial_correction_sign = 1    # P6.1 CorrRadErr: +1 = a higher angle moves the surface toward +X
         self.precise_positioning = True    # P6.3: position mode corrects to the tick; False = first stop (≤ accept)
         self.same_direction_approach = False   # P6.5: waited moves end with a rising angle (belt backlash)
-        self.approach_overshoot_deg = 1.0      # P6.5: rising travel at least this much, else start below the target
+        self.approach_overshoot_deg = 1.0      # P6.5: a lower target is approached from this far below
         self._approached = {}                  # P6.5: {sid: angle} reached from below by the last waited move
         self.bus = None
         self.motors = []
@@ -685,9 +685,9 @@ class RotaryStages:
         """Set the stage angle (deg, also > 360). With wait: True when reached, False if `cancel()` became true
         (the motor is stopped), StageTimeout / StageError otherwise.
         P6.5 `same_direction_approach` (waited moves only, e.g. in a job): the stage always arrives with a rising
-        angle, at least `approach_overshoot_deg` of it, so the backlash of the belt is taken up the same way every
-        time. A lower target, or one less than that above the present angle, is approached from
-        `angle - approach_overshoot_deg` first. Staying at an angle reached that way needs no extra move."""
+        angle, so the backlash of the belt is taken up the same way every time. A target below the present angle is
+        approached from `angle - approach_overshoot_deg` first; a higher one directly (also in small steps, user
+        2026-12-13). Staying at an angle reached that way needs no extra move (the servo may stand a tick above)."""
         approach = wait_for_position and self.same_direction_approach
         if not approach:
             self._approached.clear()
@@ -695,9 +695,8 @@ class RotaryStages:
             self._approached.pop(sid, None)
         if approach and sid not in self._approached:
             with self.lock:
-                motors = self._motors(sid)
-                low = min((mo.get_current_angle() for mo in motors), default=None)
-            if low is not None and angle - low < self.approach_overshoot_deg:
+                lower = any(mo.ticks(angle) < mo.total_ticks for mo in self._motors(sid))
+            if lower:
                 reached = self._move(sid, angle - self.approach_overshoot_deg, True, timeout, cancel)
                 if reached is False:
                     return False

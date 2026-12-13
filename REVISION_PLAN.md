@@ -472,9 +472,10 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   Tests: `tests/test_core_job.py`, `docs/JCODE_SPEC.md` 1.3. Hardware test open.
 - [~] P6.5 **Rotary: always approach from the same direction** (user 2026-12-12): setting
   `rotary_motors.same_direction_approach` (default `false`) and `rotary_motors.approach_overshoot_deg` (default 1.0).
-  On: every waited move (job) ends with a rising stage angle of at least the overshoot; a lower target or one less
-  than that above the present angle is approached from `target - overshoot` first, so the belt's backlash is taken
-  up the same way for every cluster. The same angle again after such an approach needs no extra move. Manual
+  On: every waited move (job) ends with a rising stage angle; a target below the present angle is approached from
+  `target - overshoot` first, a higher one directly – also in small steps (user 2026-12-13: no overshoot when
+  creeping upward), so the belt's backlash is taken up the same way for every cluster. The same angle again after
+  such an approach needs no extra move. Manual
   (not waited) moves are unchanged. Only the servo commands change; the run log records the setting. Tests:
   `tests/test_core_stages.py`. Hardware test open.
 
