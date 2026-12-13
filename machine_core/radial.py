@@ -9,7 +9,8 @@ along machine Y, so the error is taken out with X: every point of the segment is
 with s = `rotary_motors.radial_correction_sign` (+1: a higher angle moves the surface toward +X). No Z correction.
 
 The radius per segment comes from BildHatcher's `<jcode stem>_info.json` next to the `.jcode`:
-`process_blocks[].clusters[]` with `file` (the J1 file) and `cylinder_radius_mm`. Files are matched by their base
+`process_blocks[].clusters[]` with `file` (the J1 file) and `cylinder_radius_mm` (format_version 1), or, without
+`clusters`, `file` and `cylinder_radius_mm` on the process block itself (format_version 2, BildHatcher 2.3). Files are matched by their base
 name, case ignored (BildHatcher 2.x writes relative names; older exports had absolute paths).
 """
 import json
@@ -46,7 +47,12 @@ def read_radii(job_path):
         raise InfoError(f"info file {path.name}: no process_blocks")
     radii = {}
     for block in blocks:
-        for cluster in (block.get("clusters") or []) if isinstance(block, dict) else []:
+        if not isinstance(block, dict):
+            continue
+        entries = block.get("clusters")
+        if entries is None:                        # format_version 2: one J1 file per process block (B35)
+            entries = [block] if "file" in block else []
+        for cluster in entries or []:
             if not isinstance(cluster, dict) or not cluster.get("file"):
                 raise InfoError(f"info file {path.name}: a cluster without a file")
             radius = cluster.get("cylinder_radius_mm")

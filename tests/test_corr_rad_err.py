@@ -56,6 +56,17 @@ def test_missing_or_invalid_info(tmp_path, clusters, info, message):
         segment_radii(jcode, ["Part_block-1_cluster-1.nc"])
 
 
+def test_info_format_2_radius_on_the_process_block(tmp_path):
+    """BildHatcher 2.3 (format_version 2): no clusters, `file` and `cylinder_radius_mm` on the process block (B35)."""
+    jcode = write_job(tmp_path)
+    info_path(jcode).write_text(json.dumps({"format_version": 2, "process_blocks": [
+        {"number": 1, "file": "Part_block-1_cluster-1.nc", "cylinder_radius_mm": 39.0,
+         "hatch_settings": {"cylinder_radius_mm": 39.0}},
+        {"number": 2, "file": "Part_block-2.nc", "cylinder_radius_mm": 20.5}]}), encoding="utf-8")
+    assert segment_radii(jcode, ["Part_block-1_cluster-1.nc", "part_block-2.nc"]) == [39.0, 20.5]
+    assert check_job(jcode) is None
+
+
 def test_broken_info_file(tmp_path):
     jcode = write_job(tmp_path)
     info_path(jcode).write_text("{ broken", encoding="utf-8")

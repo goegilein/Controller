@@ -21,6 +21,8 @@
 - **New settings appear in your settings file** (P6.6): at start, keys of the bundled `Default_Settings.json` that
   your copy lacks are added with their default value (your values stay; the old file is kept as a backup).
 - B32: the rotary stages can be reconnected after a fault.
+- B35: CorrRadErr can be switched on again for BildHatcher 2.3 exports: the info file `format_version` 2 has the
+  radius on the process block instead of in `clusters[]`; both formats are read.
 - B34: a garbled (`okk`) or lost `ok` from the Artisan no longer stops a job: any answer starting with `ok` counts,
   and a job move without an ack is checked with `M114` (machine at the target → the job goes on, with a warning).
 - B33: a process step loads J-codes with relative `J1` names (BildHatcher 2.x export folder); a missing segment

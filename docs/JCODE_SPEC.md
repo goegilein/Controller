@@ -94,8 +94,9 @@ It writes all four `J0` words and one G-code file per hatch cluster, with the ma
 inside each file. Older exports wrote absolute paths; since BildHatcher 2.x (2026-12) the export creates its own
 folder with the `.jcode`, the cluster files and `<stem>_info.json`, and the `J1` names are relative (same folder).
 
-The info file `<stem>_info.json` (BildHatcher, `format_version` 1) is not part of the J-code. The machine control
-reads only `process_blocks[].clusters[]` `file` / `cylinder_radius_mm` from it, for CorrRadErr
+The info file `<stem>_info.json` (BildHatcher) is not part of the J-code. The machine control reads only `file` /
+`cylinder_radius_mm` from it, for CorrRadErr: per `process_blocks[].clusters[]` (`format_version` 1) or, without
+`clusters`, per process block (`format_version` 2, BildHatcher 2.3)
 (REVISION_PLAN.md P6.1, [machine_core/radial.py](../machine_core/radial.py)).
 
 ---
