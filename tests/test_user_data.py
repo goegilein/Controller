@@ -36,6 +36,40 @@ def test_nothing_to_migrate_starts_with_the_templates(dirs):
     assert PathManager.get_settings_path("schema.json") == PathManager.get_base_dir() / "settings" / "schema.json"
 
 
+def test_missing_settings_are_added_with_their_default_values(dirs):
+    """P6.6: the user's copy is made once; settings added later appear in it, the user's values stay."""
+    target, old = dirs
+    PathManager.migrate_user_data()
+    path = PathManager.get_settings_path("Default_Settings.json")
+    bundle = json.loads((PathManager.get_base_dir() / "settings" / "Default_Settings.json").read_text(encoding="utf-8"))
+    user = json.loads(path.read_text(encoding="utf-8"))
+    del user["rotary_motors"]["precise_positioning"]
+    del user["ui"]
+    user["rotary_motors"]["port"] = "COM42"
+    user["own"] = {"keep": 1}
+    path.write_text(json.dumps(user), encoding="utf-8")
+    before = path.read_text(encoding="utf-8")
+
+    added = PathManager.complete_user_settings()
+    assert added == ["ui", "rotary_motors.precise_positioning"]
+    now = json.loads(path.read_text(encoding="utf-8"))
+    assert now["rotary_motors"]["precise_positioning"] == bundle["rotary_motors"]["precise_positioning"]
+    assert now["ui"] == bundle["ui"]
+    assert now["rotary_motors"]["port"] == "COM42" and now["own"] == {"keep": 1}       # the user's values stay
+    (backup,) = target.glob("Default_Settings.before_*.json")
+    assert backup.read_text(encoding="utf-8") == before
+    assert PathManager.complete_user_settings() == []                                 # complete: nothing written
+    assert len(list(target.glob("Default_Settings.before_*.json"))) == 1
+
+
+def test_broken_user_settings_are_left_alone(dirs):
+    target, old = dirs
+    path = PathManager.get_settings_path("Default_Settings.json")
+    path.write_text("{broken", encoding="utf-8")
+    assert PathManager.complete_user_settings() == []
+    assert path.read_text(encoding="utf-8") == "{broken" and not list(target.glob("*.before_*"))
+
+
 def test_migrate_from_another_folder_keeps_a_backup(dirs, tmp_path):
     target, old = dirs
     PathManager.migrate_user_data()

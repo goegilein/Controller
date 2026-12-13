@@ -136,6 +136,48 @@ def get_settings_path(filename="Default_Settings.json", ensure_exists=True):
     return target
 
 
+def complete_user_settings(filename="Default_Settings.json"):
+    """P6.6: add the keys of the bundled settings file that the user's copy lacks, with their bundled value.
+
+    The user's copy is made once (first start) and never updated, so new settings were invisible there. Existing
+    values are never changed (also not where their type differs from the bundle). Before writing, the old file is
+    kept as `<name>.before_<date_time>.json` next to it. Returns the added keys ("rotary_motors.precise_positioning",
+    ...); nothing is written if none is missing or a file cannot be read."""
+    import json
+    from datetime import datetime
+    bundle_file = get_base_dir() / "settings" / filename
+    target = user_settings_dir() / filename
+    try:
+        bundle = json.loads(bundle_file.read_text(encoding="utf-8"))
+        user = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []                              # no copy yet, or broken JSON: the settings manager reports it
+    if not isinstance(bundle, dict) or not isinstance(user, dict):
+        return []
+    added = []
+
+    def fill(have, want, prefix):
+        for key, value in want.items():
+            if key not in have:
+                have[key] = value
+                added.append(prefix + key)
+            elif isinstance(have[key], dict) and isinstance(value, dict):
+                fill(have[key], value, f"{prefix}{key}.")
+
+    fill(user, bundle, "")
+    if not added:
+        return []
+    backup = target.with_name(f"{target.stem}.before_{datetime.now():%Y%m%d_%H%M%S}{target.suffix}")
+    tmp = target.with_name(target.name + ".tmp")
+    try:
+        shutil.copy2(target, backup)
+        tmp.write_text(json.dumps(user, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+    except OSError:
+        return []                              # read-only user folder: the code defaults still apply
+    return added
+
+
 def get_library_path(library_name):
     """Get path to a library folder."""
     base_dir = get_base_dir()

@@ -25,7 +25,7 @@ This file is the single source of truth for status – update it in the same com
 | 3 – J-code and machine profile | done | P3.1–P3.4; C16 run 3 and hardware checks pending |
 | 4 – UI, user data, conventions | done | P4.1–P4.3 |
 | 5 – Release 2.0.0 | in progress | release candidate prepared; waiting for the hardware checklist, then PR to main |
-| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach |
+| 6 – After 2.0 (on `main`) | in progress | P6.1 CorrRadErr implemented, hardware test open; P6.2 work area per head; P6.3 quick rotary positioning; P6.4 no XY move to J0; P6.5 rotary same-direction approach; P6.6 settings completed |
 
 ---
 
@@ -478,6 +478,12 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
   such an approach needs no extra move. Manual
   (not waited) moves are unchanged. Only the servo commands change; the run log records the setting. Tests:
   `tests/test_core_stages.py`. Hardware test open.
+- [x] P6.6 **New settings appear in the user's settings file** (user 2026-12-13): the user's copy
+  `Documents\MachineControl\settings\Default_Settings.json` is made once at the first start, so settings added later
+  (e.g. `rotary_motors.precise_positioning`) were not in it. At every start, `PathManager.complete_user_settings`
+  adds the keys of the bundled file that the copy lacks, with their bundled value; the user's values are never
+  changed. The old file is kept as `Default_Settings.before_<date_time>.json`; the added keys are shown once (dialog
+  "User data") and written to the protocol log. Nothing sent to the machine changes. Tests: `tests/test_user_data.py`.
 
 ---
 
@@ -570,3 +576,4 @@ are made once, in the new core, and tested on the simulated machine. Each P1 ite
 | 2026-12-12 | B34: garbled / lost `ok` no longer stops a job (tolerant ack, M114 check) | see git log |
 | 2026-12-12 | P6.4: no XY move to the J0 point between segments (backlash seams); Z only raised | see git log |
 | 2026-12-12 | P6.5: setting `rotary_motors.same_direction_approach` (rotary approach from one side) | see git log |
+| 2026-12-13 | P6.5: overshoot only for a lower target; P6.6: missing settings added to the user's file | see git log |

@@ -24,7 +24,7 @@ import RotMotor_GUI_Interface
 import Settings_Manager
 import protocol_log
 import theme
-from PathManager import get_base_dir, get_gui_file_path, get_settings_path, migrate_user_data
+from PathManager import complete_user_settings, get_base_dir, get_gui_file_path, get_settings_path, migrate_user_data
 from job_bridge import CoreProcessHandler
 from machine_bridge import ArtisanFacade, MachineBridge, RotaryFacade, config_from_settings
 from machine_safety_ui import MachineBar
@@ -53,9 +53,16 @@ def build(argv=None, show_messages=True):
     argv = list(sys.argv if argv is None else argv)
     protocol_log.setup()
     migration_report = migrate(argv)
+    settings_path = get_settings_path("Default_Settings.json")
+    added = complete_user_settings()                   # P6.6: new settings appear in the user's copy
+    if added:
+        text = (f"Added to {settings_path.name} with their default values: {', '.join(added)} "
+                f"(the old file is kept next to it as {settings_path.stem}.before_<date>.json).")
+        protocol_log.note("app", text)
+        migration_report = f"{migration_report}\n\n{text}" if migration_report else text
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(argv)
-    settings = Settings_Manager.SettingsManager(default_settings_path=get_settings_path("Default_Settings.json"),
+    settings = Settings_Manager.SettingsManager(default_settings_path=settings_path,
                                                 schema_path=get_settings_path("schema.json"), use_validation=False)
     theme.apply(app, settings.get("ui.theme", "dark"))  # Atelier look (P4.2) – before any window is shown
     gui = theme.load_ui(str(get_gui_file_path("Controller.ui")))
