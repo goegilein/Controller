@@ -25,6 +25,8 @@
   with CorrRadErr or without. Per segment it also shows the rotary's corrections and whether its last motion ran
   backward (`back_ticks`, P6.8), which the gear's backlash may have eaten.
 - B32: the rotary stages can be reconnected after a fault.
+- B36: a lost `ok` of the idle position poll (swallowed by a firmware message) is only a warning; three in a row
+  are still an error. Before, it put the app into the error state after a finished job.
 - B35: CorrRadErr can be switched on again for BildHatcher 2.3 exports: the info file `format_version` 2 has the
   radius on the process block instead of in `clusters[]`; both formats are read.
 - B34: a garbled (`okk`) or lost `ok` from the Artisan no longer stops a job: any answer starting with `ok` counts,

@@ -21,7 +21,7 @@ import protocol_log
 from machine_core import messages as m
 from machine_core.job import JobCancelled, JobRunner, JobStep
 from machine_core.runlog import RunLog
-from machine_core.marlin import ConnectionLost, MarlinConnection, MarlinError, SendsBlocked
+from machine_core.marlin import AckTimeout, ConnectionLost, MarlinConnection, MarlinError, SendsBlocked
 from machine_core.stages import StageError
 from machine_core.state import MachineState as S, StateMachine
 from machine_core.transport import SerialTransport, SimTransport, TransportClosed
@@ -64,6 +64,7 @@ class ArtisanConfig:
     move_ack_probes: int = 3
     move_ack_tolerance: float = 0.01     # mm; M114 reports 3 decimals (the simulator 2), hatch pitch ≥ 0.05
     poll_interval: float = 0.1           # M114 while idle
+    poll_misses: int = 3                 # B36: idle M114 polls without an ok in a row before it is an error
     jog_interval: float = 0.1            # continuous jog increment
 
 
@@ -188,7 +189,21 @@ class MachineWorker:
             axis, direction, speed = self._jog
             self._send(f"G0 {axis}{_fmt(direction * speed * self.config.jog_interval)} F{_fmt(speed * 60)}")
         elif self.state.state in (S.IDLE, S.PAUSED) and self.con:
+            self._poll_position()
+
+    def _poll_position(self):
+        """B36: the Artisan's own messages (e.g. "Set standby mode true", 2026-12-17) can swallow the ok of an idle
+        M114. A lost ok of this read-only query is a warning; only `poll_misses` in a row are an error."""
+        try:
             self._update_position()
+        except AckTimeout as e:
+            self._poll_missed = getattr(self, "_poll_missed", 0) + 1
+            if self._poll_missed >= self.config.poll_misses:
+                self._poll_missed = 0
+                raise AckTimeout(f"{e} ({self.config.poll_misses} position polls in a row)") from e
+            self._log(f"{e} (position poll {self._poll_missed} of {self.config.poll_misses}, going on)", "warning")
+            return
+        self._poll_missed = 0
 
     def _handle(self, c):
         if isinstance(c, _Shutdown):

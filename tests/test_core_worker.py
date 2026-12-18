@@ -224,3 +224,26 @@ def test_coordinates_without_float_noise(rig):
     rig.connect()
     rig.submit_and_wait(m.MoveTo(0.1 + 0.2, 21.3 - 42.6 + 21.3, 0))
     assert "G0 X0.3 Y0 F1800" in rig.sent()
+
+
+def test_a_lost_ok_of_an_idle_position_poll_is_only_a_warning(rig):
+    """B36 (2026-12-17 23:28): a firmware message swallowed the ok of an idle M114; that is not an error any more."""
+    rig.worker.config.ack_timeout = 0.3
+    rig.connect()
+    hit = []
+    rig.sim.drop_ack = lambda line: line == "M114" and not hit and not hit.append(line)
+    wait_for(lambda: any("position poll 1 of 3" in e.text for e in rig.of(m.LogLine)), what="warning")
+    wait_for(lambda: rig.sent().count("M114") > 3, what="polling goes on")
+    assert rig.state == "idle" and not rig.of(m.ErrorRaised) and "M5" not in rig.sent()[-5:]
+
+
+def test_idle_position_polls_without_an_ok_in_a_row_are_an_error(rig):
+    """B36: three lost answers in a row: the connection is gone, laser off and error as before."""
+    rig.worker.config.ack_timeout = 0.2
+    rig.connect()
+    rig.sim.drop_ack = lambda line: line == "M114"
+    wait_for(lambda: rig.state == "error", what="error")
+    assert "3 position polls in a row" in rig.of(m.ErrorRaised)[0].message
+    assert rig.sent()[-2:] == ["M5", "M9"]
+    rig.sim.drop_ack = None
+    rig.submit_and_wait(m.AcknowledgeError())
